@@ -5,7 +5,7 @@ enum Destination: String {
     var name: String { switch self { case .device: return "模拟器"; case .play: return "Google Play"; case .chat: return "ChatGPT" } }
 }
 
-enum State: String, Decodable {
+enum DeviceState: String, Decodable {
     case checking, off, booting = "starting", running, slow, blocked, missing
     var title: String {
         switch self {
@@ -31,7 +31,7 @@ struct Machine: Codable, Equatable {
 struct Report: Decodable {
     let id: String
     let name: String
-    var state: State
+    var state: DeviceState
     var serial = ""
     var host: Machine?
     var message: String?

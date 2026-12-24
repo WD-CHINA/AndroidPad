@@ -230,7 +230,7 @@ final class Delegate:NSObject, NSApplicationDelegate,NSMenuDelegate, NSWindowDel
             content.cacheDisplay(in:content.bounds,to:bmp)
             try? bmp.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:dir).appendingPathComponent("setup.png"))
         }
-        for (state,dark) in [(State.running,false),(.off,true)]{
+        for (state,dark) in [(DeviceState.running,false),(.off,true)]{
             for model in fleet.devices {
                 model.report.state=state
                 model.report.serial=state == .off ? "" : "emulator-5554"
