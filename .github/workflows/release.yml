@@ -52,7 +52,9 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent "build/$app" "$zip"
           ditto -x -k "$zip" "$RUNNER_TEMP/verify"
           codesign --verify --strict "$RUNNER_TEMP/verify/$app"
-          lipo -verify_arch arm64 "$RUNNER_TEMP/verify/$app/Contents/MacOS/AndroidPad"
+          binary="$RUNNER_TEMP/verify/$app/Contents/MacOS/AndroidPad"
+          file "$binary"
+          test "$(xcrun lipo -archs "$binary")" = arm64
       - name: Build the portable app
         if: runner.os != 'macOS'
         run: ./portable/build.sh ../dist "${{ matrix.platform }}"
