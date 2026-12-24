@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+ <key>CFBundleName</key><string>安卓启动台</string>
+ <key>CFBundleDisplayName</key><string>安卓启动台</string>
+ <key>CFBundleExecutable</key><string>AndroidPad</string>
+ <key>CFBundleIdentifier</key><string>local.androidpad.mediumphone</string>
+ <key>CFBundleIconFile</key><string>PadIcon</string>
+ <key>CFBundlePackageType</key><string>APPL</string>
+ <key>CFBundleVersion</key><string>3</string>
+ <key>CFBundleShortVersionString</key><string>2.0</string>
+ <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+ <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+ <key>LSMinimumSystemVersion</key><string>14.0</string>
+ <key>LSMultipleInstancesProhibited</key><true/>
+ <key>NSHighResolutionCapable</key><true/>
+ <key>NSPrincipalClass</key><string>NSApplication</string>
+</dict>
+</plist>

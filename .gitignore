@@ -1,0 +1,30 @@
+# Local build output
+/build/
+/dist/
+DerivedData/
+*.app/
+*.dSYM/
+*.zip
+*.log
+*.xcuserstate
+xcuserdata/
+.DS_Store
+._*
+.env
+.env.*
+
+# Android SDK, credentials, and virtual device data
+.android/
+*.avd/
+*.img
+*.qcow2
+*.ini
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+adbkey*
+/tests/catalog/build.*/
+/tests/catalog/test-home-*/
