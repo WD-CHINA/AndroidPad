@@ -14,44 +14,63 @@ private struct DeviceRow:View {
         case .off:return .secondary.opacity(0.55)
         }
     }
-    var body:some View {
-        Button {fleet.selected=model.id} label:{
-            HStack(spacing:11) {
-                ScenicPhone().frame(width:24,height:46)
-                    .hueRotation(.degrees(model === fleet.devices.first ? 0 : 72))
-                VStack(alignment:.leading,spacing:5) {
-                    HStack(spacing:5) {
-                        Text(model.label).font(.system(size:14,weight:.semibold)).lineLimit(1)
-                        if fleet.preferred==model.id {
-                            Image(systemName:"star.fill").font(.system(size:10)).foregroundStyle(.orange)
-                                .help("Dock 默认设备")
-                        }
-                    }
-                    HStack(spacing:5) {
-                        Circle().fill(tint).frame(width:6,height:6)
-                        Text(model.busy ? model.actionText : model.report.state.title).lineLimit(1)
-                            .font(.system(size:12)).foregroundStyle(.secondary)
+    private var isDefault:Bool {fleet.preferred == model.id}
+    private var rowColor:Color {
+        if picked {return Color.accentColor.opacity(0.14)}
+        return Color.primary.opacity(hovering ? 0.055 : 0)
+    }
+
+    private var rowLabel:some View {
+        HStack(spacing:11) {
+            ScenicPhone().frame(width:24,height:46)
+                .hueRotation(.degrees(model === fleet.devices.first ? 0 : 72))
+            VStack(alignment:.leading,spacing:5) {
+                HStack(spacing:5) {
+                    Text(model.label).font(.system(size:14,weight:.semibold)).lineLimit(1)
+                    if isDefault {
+                        Image(systemName:"star.fill").font(.system(size:10)).foregroundStyle(.orange)
+                            .help("Dock 默认设备")
                     }
                 }
-                Spacer(minLength:0)
-            }.padding(.horizontal,12).frame(maxWidth:.infinity,minHeight:66)
-                .background(RoundedRectangle(cornerRadius:12,style:.continuous)
-                    .fill(picked ? Color.accentColor.opacity(0.14) : Color.primary.opacity(hovering ? 0.055 : 0)))
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).onHover{hovering=$0}
-        .accessibilityLabel("选择"+model.label)
-        .accessibilityValue(model.report.state.title+(fleet.preferred==model.id ? "，默认设备" : ""))
-        .accessibilityAddTraits(picked ? .isSelected : [])
-        .help(model.label+"  ·  "+model.id)
-        .contextMenu {
-            Button("打开模拟器") {fleet.selected=model.id;model.openFromDock()}
-            Button("设为 Dock 默认设备") {fleet.setDefault(model)}.disabled(fleet.preferred==model.id)
-            Button("重命名…") {fleet.edit(model)}
-            if model !== fleet.devices.first {
-                Divider()
-                Button("移除虚拟机…",role:.destructive) {fleet.remove(model)}.disabled(!fleet.canRemove(model))
+                HStack(spacing:5) {
+                    Circle().fill(tint).frame(width:6,height:6)
+                    Text(model.busy ? model.actionText : model.report.state.title).lineLimit(1)
+                        .font(.system(size:12)).foregroundStyle(.secondary)
+                }
             }
+            Spacer(minLength:0)
+        }.padding(.horizontal,12).frame(maxWidth:.infinity,minHeight:66)
+            .background(RoundedRectangle(cornerRadius:12,style:.continuous).fill(rowColor))
+            .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var rowMenu:some View {
+        Button("打开模拟器") {
+            fleet.selected=model.id
+            model.openFromDock()
         }
+        Button("设为 Dock 默认设备") {fleet.setDefault(model)}.disabled(isDefault)
+        Button("重命名…") {fleet.edit(model)}
+        if model !== fleet.devices.first {
+            Divider()
+            Button("移除虚拟机…",role:.destructive) {fleet.remove(model)}.disabled(!fleet.canRemove(model))
+        }
+    }
+
+    private var rowButton:some View {
+        let value = model.report.state.title + (isDefault ? "，默认设备" : "")
+        let traits:AccessibilityTraits = picked ? .isSelected : []
+        return Button {fleet.selected=model.id} label:{rowLabel}
+            .buttonStyle(.plain)
+            .onHover {hovering=$0}
+            .accessibilityLabel(Text("选择" + model.label))
+            .accessibilityValue(Text(value))
+            .accessibilityAddTraits(traits)
+            .help(Text(model.label + "  ·  " + model.id))
+    }
+
+    var body:some View {
+        rowButton.contextMenu {rowMenu}
     }
 }
 
