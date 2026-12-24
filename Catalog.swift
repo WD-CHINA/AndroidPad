@@ -90,33 +90,121 @@ struct Catalog {
         return [Engine.name] + ids.sorted { (number($0) ?? 0) < (number($1) ?? 0) }
     }
 
+    private var primaryFolder: URL { folder("Medium_Phone") }
+
+    /// Check each component separately. A dangling link is a conflict even if
+    /// the SDK and the rest of the directory tree have never been installed.
+    private func checkBase(create: Bool) throws -> Bool {
+        for dir in [base.deletingLastPathComponent(), base] {
+            if absent(dir) {
+                guard create else { return false }
+                guard mkdir(dir.path, 0o700) == 0 || errno == EEXIST else {
+                    throw Failure("无法创建设备目录 \(dir.lastPathComponent)，请检查文件夹权限。")
+                }
+            }
+            guard identity(dir, directory: true) != nil else {
+                throw Failure("设备目录 \(dir.lastPathComponent) 不可用，请检查权限或符号链接。")
+            }
+        }
+        return true
+    }
+
+    /// A valid existing AVD needs no SDK installation check and no ownership
+    /// marker. Its data directory may have a name chosen by Android Studio.
+    func primaryExists() throws -> Bool {
+        guard try checkBase(create: false) else { return false }
+        let entry = registration(Engine.name)
+        if !absent(entry) {
+            guard let path = ini(entry)["path"], path.hasPrefix("/") else {
+                throw Failure("无法读取 \(entry.lastPathComponent) 的设备路径，请在 Android Studio 中检查现有设备。")
+            }
+            let dir = URL(fileURLWithPath: path, isDirectory: true)
+            guard dir.resolvingSymlinksInPath().path == dir.path, identity(dir, directory: true) != nil,
+                  ini(dir.appendingPathComponent("config.ini"))["AvdId"] == Engine.name else {
+                throw Failure("现有设备的目录或配置与 \(Engine.name) 不匹配。请检查登记路径和 config.ini，原有数据已保留。")
+            }
+            return true
+        }
+
+        // Studio may name the data directory after the hardware profile or the
+        // full AVD ID. Never register a new device over a partially restored one.
+        let reserved = [primaryFolder, folder(Engine.name)]
+        for dir in reserved where !absent(dir) {
+            throw Failure("已有 \(dir.lastPathComponent)，但缺少对应的登记文件。请先在 Android Studio 中恢复原设备。")
+        }
+        guard let files = try? fm.contentsOfDirectory(atPath: base.path) else {
+            throw Failure("无法读取虚拟机目录，请检查 ~/.android/avd 的访问权限。")
+        }
+        for file in files {
+            let url = base.appendingPathComponent(file)
+            if file.hasSuffix(".avd"), identity(url, directory: true) != nil,
+               ini(url.appendingPathComponent("config.ini"))["AvdId"] == Engine.name {
+                throw Failure("在 \(file) 中找到了同名设备。请先在 Android Studio 中恢复已有设备的登记。")
+            }
+            if file.hasSuffix(".ini") {
+                let existing = ini(url)
+                if reserved.contains(where: {
+                    existing["path"] == $0.path || existing["path.rel"] == "avd/" + $0.lastPathComponent
+                }) {
+                    throw Failure("已有设备登记 \(file) 使用了预留目录。请先在 Android Studio 中检查设备路径。")
+                }
+            }
+        }
+        return false
+    }
+
+    private func checkImage() throws {
+        let image = homeURL.appendingPathComponent("Library/Android/sdk/" + systemImage + "system.img")
+        var info = stat()
+        guard lstat(image.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              fm.isReadableFile(atPath: image.path) else {
+            throw Failure("未找到 API 36.1 ARM64 Google Play 系统镜像，请先安装到 ~/Library/Android/sdk。")
+        }
+    }
+
+    // These are also the only settings inherited by additional devices. Disk
+    // paths, snapshots, account data and unique identifiers are never copied.
+    private var defaults: [String:String] {
+        [
+            "PlayStore.enabled": "true", "abi.type": "arm64-v8a", "disk.dataPartition.size": "6G",
+            "hw.accelerometer": "yes", "hw.arc": "false", "hw.audioInput": "yes", "hw.battery": "yes",
+            "hw.camera.back": "virtualscene", "hw.camera.front": "emulated", "hw.cpu.arch": "arm64",
+            "hw.dPad": "no", "hw.device.manufacturer": "Generic", "hw.device.name": "medium_phone",
+            "hw.gps": "yes", "hw.gpu.enabled": "yes", "hw.gpu.mode": "auto", "hw.gyroscope": "yes",
+            "hw.initialOrientation": "portrait", "hw.keyboard": "yes", "hw.lcd.density": "420",
+            "hw.lcd.height": "2400", "hw.lcd.width": "1080", "hw.mainKeys": "no", "hw.ramSize": "2048",
+            "hw.sdCard": "yes", "hw.sensors.light": "yes", "hw.sensors.magnetic_field": "yes",
+            "hw.sensors.orientation": "yes", "hw.sensors.pressure": "yes", "hw.sensors.proximity": "yes",
+            "hw.trackBall": "no", "image.sysdir.1": systemImage, "runtime.network.latency": "none",
+            "runtime.network.speed": "full", "sdcard.size": "512M", "showDeviceFrame": "yes",
+            "skin.dynamic": "yes", "tag.display": "Google Play", "tag.displaynames": "Google Play",
+            "tag.id": "google_apis_playstore", "tag.ids": "google_apis_playstore",
+            "target": "android-36.1", "vm.heapSize": "336"
+        ]
+    }
+
+    @discardableResult
+    func ensurePrimary() throws -> Bool {
+        guard try !primaryExists() else { return false }
+        try checkImage()
+        _ = try checkBase(create: true)
+        guard try !primaryExists() else { return false }
+        try publish(Engine.name, at: primaryFolder, title: "Medium Phone API 36.1", settings: defaults)
+        return true
+    }
+
     private func template() throws -> [String:String] {
-        guard validBase, let path = ini(registration(Engine.name))["path"] else {
+        guard try primaryExists(), let path = ini(registration(Engine.name))["path"] else {
             throw Failure("无法读取原设备的配置。")
         }
-        let dir = URL(fileURLWithPath: path, isDirectory: true)
-        let config = ini(dir.appendingPathComponent("config.ini"))
-        guard dir.deletingLastPathComponent().path == base.path,
-              identity(dir, directory: true) != nil,
-              config["AvdId"] == Engine.name, config["abi.type"] == "arm64-v8a",
+        let config = ini(URL(fileURLWithPath: path, isDirectory: true).appendingPathComponent("config.ini"))
+        guard config["AvdId"] == Engine.name, config["abi.type"] == "arm64-v8a",
               config["tag.id"] == "google_apis_playstore", config["PlayStore.enabled"] == "true",
-              config["image.sysdir.1"] == systemImage, config["target"] == "android-36.1",
-              fm.isReadableFile(atPath: homeURL.appendingPathComponent("Library/Android/sdk/" + systemImage + "system.img").path)
+              config["image.sysdir.1"] == systemImage, config["target"] == "android-36.1"
         else { throw Failure("请检查原设备配置和本机的 API 36.1 ARM64 Google Play 镜像。") }
-
-        // No userdata, snapshots, device IDs, external storage paths, or host-specific options.
-        let allowed: Set<String> = [
-            "PlayStore.enabled", "abi.type", "disk.dataPartition.size", "hw.accelerometer", "hw.arc",
-            "hw.audioInput", "hw.battery", "hw.camera.back", "hw.camera.front", "hw.cpu.arch",
-            "hw.dPad", "hw.device.manufacturer", "hw.device.name", "hw.gps", "hw.gpu.enabled",
-            "hw.gpu.mode", "hw.gyroscope", "hw.initialOrientation", "hw.keyboard", "hw.lcd.density",
-            "hw.lcd.height", "hw.lcd.width", "hw.mainKeys", "hw.ramSize", "hw.sdCard",
-            "hw.sensors.light", "hw.sensors.magnetic_field", "hw.sensors.orientation",
-            "hw.sensors.pressure", "hw.sensors.proximity", "hw.trackBall", "image.sysdir.1",
-            "runtime.network.latency", "runtime.network.speed", "sdcard.size", "showDeviceFrame",
-            "skin.dynamic", "tag.display", "tag.displaynames", "tag.id", "tag.ids", "target", "vm.heapSize"
-        ]
-        return config.filter { allowed.contains($0.key) }
+        try checkImage()
+        let allowed = defaults
+        return config.filter { allowed[$0.key] != nil }
     }
 
     func create(label: String) throws -> String {
@@ -124,13 +212,19 @@ struct Catalog {
         guard !title.isEmpty, title.count <= 40,
               title.rangeOfCharacter(from: CharacterSet.controlCharacters.union(.newlines)) == nil
         else { throw Failure("请输入 1 至 40 个字符的单行设备名称。") }
-        var config = try template()
+        let config = try template()
         var next = 2
         while !absent(folder(prefix + String(next))) || !absent(registration(prefix + String(next))) {
             next += 1
             if next > 9999 { throw Failure("无法分配设备编号，请检查设备目录。") }
         }
-        let id = prefix + String(next), dir = folder(id)
+        let id = prefix + String(next)
+        try publish(id, at: folder(id), title: title, settings: config)
+        return id
+    }
+
+    private func publish(_ id: String, at dir: URL, title: String, settings: [String:String]) throws {
+        var config = settings
         config["AvdId"] = id
         config["avd.ini.displayname"] = title
         config["avd.ini.encoding"] = "UTF-8"
@@ -146,18 +240,23 @@ struct Catalog {
         // Publish the .ini last. Never overwrite a registration made by another launcher.
         guard mkdir(dir.path, 0o700) == 0, let key = identity(dir, directory: true)
         else { throw Failure("无法新建设备目录，请检查权限并重试。") }
+        var created = [URL]()
+        func write(_ content: String, named name: String) throws {
+            let url = dir.appendingPathComponent(name)
+            try Data(content.utf8).write(to: url, options: .withoutOverwriting)
+            created.append(url)
+        }
         do {
-            try Data(text.utf8).write(to: dir.appendingPathComponent("config.ini"), options: .withoutOverwriting)
-            try Data(owner(id, key).utf8).write(to: dir.appendingPathComponent(marker), options: .withoutOverwriting)
+            try write(text, named: "config.ini")
+            if id != Engine.name { try write(owner(id, key), named: marker) }
             try Data(entry.utf8).write(to: registration(id), options: .withoutOverwriting)
         } catch {
             if identity(dir, directory: true) == key {
-                for file in ["config.ini", marker] { unlink(dir.appendingPathComponent(file).path) }
+                for file in created { unlink(file.path) }
                 rmdir(dir.path)
             }
-            throw error
+            throw Failure("无法保存设备配置，请检查同名登记文件及目录写入权限。")
         }
-        return id
     }
 
     func canRemove(_ id: String) -> Bool { managed(id) }

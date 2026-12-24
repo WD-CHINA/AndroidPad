@@ -7,7 +7,7 @@ app="$base/安卓启动台.app"
 iconset="$base/PadIcon.iconset"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$iconset"
 compiler=(xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0)
-files=(Engine.swift Catalog.swift Fleet.swift WindowFocus.swift Model.swift Look.swift ManagerView.swift main.swift)
+files=(Engine.swift Catalog.swift SDKManifest.swift SDKTransfer.swift SDKInstaller.swift SetupView.swift Fleet.swift WindowFocus.swift Model.swift Look.swift ManagerView.swift main.swift)
 "${compiler[@]}" -D PAD_TOOLS "${files[@]}" -o "$base/Artwork"
 "$base/Artwork" --icon "$base/Icon.png"
 for size in 16 32 128 256 512; do

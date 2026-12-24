@@ -78,6 +78,7 @@ enum Shell {
 final class Engine {
     static let name = "Medium_Phone_API_36.1"
     let id: String
+    let home: String
     let root: String
     let emulator: String
     let adb: String
@@ -86,14 +87,14 @@ final class Engine {
     var launchedAt: Date?
     var notReadySince: Date?
     var lastLog: URL?
-    init(id: String = Engine.name) {
+    init(id: String = Engine.name, home: String = NSHomeDirectory()) {
         self.id=id
-        let home=FileManager.default.homeDirectoryForCurrentUser.path
+        self.home=home
         let sdk=home + "/Library/Android/sdk"
         root=sdk
         emulator=sdk + "/emulator/emulator"
         let systemADB="/opt/homebrew/bin/adb"
-        adb=FileManager.default.isExecutableFile(atPath:systemADB) ? systemADB : sdk + "/platform-tools/adb"
+        adb=FileManager.default.isExecutableFile(atPath:sdk+"/platform-tools/adb") ? sdk+"/platform-tools/adb" : systemADB
         let base=home+"/.android/avd"
         let ini=(try? String(contentsOfFile:base+"/"+id+".ini",encoding:.utf8)) ?? ""
         let line=ini.split(separator:"\n").first { $0.hasPrefix("path=") }
@@ -105,7 +106,7 @@ final class Engine {
         if !fm.isExecutableFile(atPath:emulator) { return "未找到 Android Emulator，请检查 Android Studio 的 SDK 设置。" }
         if !fm.isExecutableFile(atPath:adb) { return "未找到 ADB，请在 Android Studio 中安装 Platform-Tools。" }
         if id != Self.name {
-            let base=fm.homeDirectoryForCurrentUser.appendingPathComponent(".android/avd")
+            let base=URL(fileURLWithPath:home).appendingPathComponent(".android/avd")
             guard disk == base.appendingPathComponent(id+".avd").path, fm.fileExists(atPath:base.appendingPathComponent(id+".ini").path) else {return "设备路径已更改，请检查虚拟机配置。"}
         }
         let path=disk+"/config.ini"
@@ -202,6 +203,13 @@ final class Engine {
         let oldSnapshot=(modified(diskPath) ?? Date()).timeIntervalSince(modified(snapshot) ?? .distantPast)>90
         let p=Process()
         p.executableURL=URL(fileURLWithPath:emulator)
+        var env=ProcessInfo.processInfo.environment
+        env["ANDROID_HOME"]=root
+        env["ANDROID_SDK_ROOT"]=root
+        env["ANDROID_AVD_HOME"]=home+"/.android/avd"
+        env["ANDROID_EMULATOR_HOME"]=home+"/.android"
+        env["ANDROID_USER_HOME"]=home+"/.android"
+        p.environment=env
         p.arguments=["-avd",id,"-cores","4"]+((cold || oldSnapshot) ? ["-no-snapshot-load"] : [])
         p.standardInput=FileHandle.nullDevice
         p.standardOutput=out

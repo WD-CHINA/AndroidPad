@@ -28,3 +28,7 @@ xcuserdata/
 adbkey*
 /tests/catalog/build.*/
 /tests/catalog/test-home-*/
+/portable/portable
+/portable/portable.exe
+/portable/*.test
+/portable/*.test.exe

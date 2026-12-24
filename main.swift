@@ -13,9 +13,12 @@ struct PadIcon:View {
     }
 }
 
-final class Delegate:NSObject, NSApplicationDelegate,NSMenuDelegate {
+final class Delegate:NSObject, NSApplicationDelegate,NSMenuDelegate, NSWindowDelegate {
     var window:NSWindow!
-    let fleet=Fleet()
+    private var fleet=Fleet()
+    private var setupWindow:NSWindow?
+    private var setup:SetupModel?
+    private var requestedMode:String?
     private var handlingOpen = false
     func applicationDidFinishLaunching(_ n:Notification) {
         #if PAD_TOOLS
@@ -56,18 +59,65 @@ final class Delegate:NSObject, NSApplicationDelegate,NSMenuDelegate {
         wm.addItem(withTitle:"关闭窗口",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
         wi.submenu=wm;bar.addItem(wi)
         NSApp.mainMenu=bar
+        requestedMode=CommandLine.arguments.dropFirst().first
+        if (try? SDKInstaller().ready()) == true {startManager(false)}
+        else {startSetup()}
+    }
+    private func startSetup() {
+        let model=SetupModel()
+        let w=NSWindow(contentRect:NSRect(x:0,y:0,width:570,height:552),styleMask:[.titled,.closable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
+        w.title="配置安卓启动台"; w.titleVisibility = .hidden; w.titlebarAppearsTransparent=true
+        w.isReleasedWhenClosed=false; w.isMovableByWindowBackground=true
+        let host=NSHostingView(rootView:SetupView(model:model).ignoresSafeArea())
+        host.sizingOptions=[]
+        w.contentView=host
+        w.setContentSize(NSSize(width:570,height:552))
+        w.delegate=self
+        w.center()
+        setup=model
+        setupWindow=w
+        model.finished={ [weak self] fresh in
+            guard let self=self else{return}
+            self.setupWindow?.orderOut(nil)
+            self.setupWindow=nil
+            self.setup=nil
+            self.fleet=Fleet()
+            self.startManager(fresh)
+        }
+        showSetup()
+        model.check()
+    }
+    func windowShouldClose(_ sender:NSWindow)->Bool {
+        if sender === setupWindow {NSApp.terminate(nil);return false}
+        return true
+    }
+    func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
+        guard let model=setup,model.active else{return .terminateNow}
+        model.terminating=true
+        model.cancel()
+        return .terminateLater
+    }
+    private func showSetup(){
+        if setupWindow?.isMiniaturized==true {setupWindow?.deminiaturize(nil)}
+        setupWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps:true)
+    }
+    private func startManager(_ fresh:Bool) {
         fleet.present = { [weak self] in self?.show() }
         fleet.start()
-        let argument=CommandLine.arguments.dropFirst().first
-        switch argument {
+        switch requestedMode {
         case "--panel": panel()
         case "--play": play()
         case "--chat": chat()
-        default: reopen()
+        default: if fresh {play()} else {reopen()}
         }
     }
     func applicationDockMenu(_ sender:NSApplication)->NSMenu? {
         let menu=NSMenu()
+        if setup != nil {
+            menu.addItem(withTitle:"显示安装进度",action:#selector(panel),keyEquivalent:"").target=self
+            return menu
+        }
         for model in fleet.devices {
             let item=menu.addItem(withTitle:model.label,action:#selector(pick(_:)),keyEquivalent:"")
             item.representedObject=model.id
@@ -82,8 +132,9 @@ final class Delegate:NSObject, NSApplicationDelegate,NSMenuDelegate {
         }
         return menu
     }
-    var hasDialog:Bool {NSApp.modalWindow != nil || window?.attachedSheet != nil || fleet.devices.contains{$0.choice != nil}}
+    var hasDialog:Bool {setup != nil || NSApp.modalWindow != nil || window?.attachedSheet != nil || fleet.devices.contains{$0.choice != nil}}
     func reopen() {
+        if setup != nil {showSetup();return}
         if NSEvent.modifierFlags.contains(.option) {panel()} else {front(fleet.primary)}
     }
     @objc func pick(_ item:NSMenuItem) {
@@ -104,7 +155,7 @@ final class Delegate:NSObject, NSApplicationDelegate,NSMenuDelegate {
             model.openFromDock()
         }
     }
-    @objc func panel(){show();fleet.refresh()}
+    @objc func panel(){if setup != nil {showSetup();return};show();fleet.refresh()}
     @objc func addDevice(){guard !hasDialog else{return};panel();fleet.edit()}
     @objc func startAll(){guard !hasDialog else{return};show();fleet.startAll()}
     @objc func arrange(){guard !hasDialog else{return};show();fleet.arrange()}
@@ -118,6 +169,7 @@ final class Delegate:NSObject, NSApplicationDelegate,NSMenuDelegate {
         fleet.primary.perform(dest)
     }
     func show(){
+        if setup != nil {showSetup();return}
         if window==nil {
             let w=NSWindow(contentRect:NSRect(x:0,y:0,width:790,height:474),styleMask:[.titled,.miniaturizable,.closable,.resizable,.fullSizeContentView],backing:.buffered,defer:false)
             w.title="安卓启动台";w.titleVisibility = .hidden;w.titlebarAppearsTransparent=true
@@ -142,6 +194,22 @@ final class Delegate:NSObject, NSApplicationDelegate,NSMenuDelegate {
 
     #if PAD_TOOLS
     func render(to dir:String) {
+        let demo=SetupModel()
+        let sizes:[Int64]=[16_597_626,420_629_851,1_958_370_801]
+        let packages=SDKPart.allCases.enumerated().map{ index,part in
+            SDKPackage(part:part,version:"",url:SDKInstaller.repository,size:sizes[index],sha1:"",licenseID:"",licenseText:"")
+        }
+        demo.plan=SetupPlan(packages:packages,createDevice:true)
+        demo.phase = .consent
+        let content=NSHostingView(rootView:SetupView(model:demo))
+        let preview=NSWindow(contentRect:NSRect(x:0,y:0,width:570,height:552),styleMask:[.borderless],backing:.buffered,defer:false)
+        preview.appearance=NSAppearance(named:.aqua)
+        preview.contentView=content
+        content.layoutSubtreeIfNeeded();content.displayIfNeeded()
+        if let bmp=content.bitmapImageRepForCachingDisplay(in:content.bounds) {
+            content.cacheDisplay(in:content.bounds,to:bmp)
+            try? bmp.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:dir).appendingPathComponent("setup.png"))
+        }
         for (state,dark) in [(State.running,false),(.off,true)]{
             for model in fleet.devices {
                 let procs=state == .off ? [] : [Machine(pid:1,readOnly:false,hidden:false,owned:true,identity:"test")]
