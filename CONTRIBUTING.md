@@ -18,9 +18,9 @@ All three apps use the same Go manager. macOS links it as a static archive. Wind
 
 ## macOS
 
-需要 Apple 芯片 Mac、Go 1.23 或更新版本、Xcode 命令行工具、macOS SDK 和图形桌面。运行 `./build.sh` 会先用 cgo 生成 `build/AndroidPadCore.a` 和对应头文件，再编译 SwiftUI 应用。无需手动安装后台服务。
+需要 Mac、Go 1.23 或更新版本、Xcode 命令行工具、macOS SDK 和图形桌面。运行 `./build.sh` 会先用 cgo 生成 `build/AndroidPadCore.a` 和对应头文件，再编译 SwiftUI 应用。测试和图标生成器使用构建机器的架构，最终应用始终面向 Apple 芯片。Intel Mac 可交叉编译，运行应用需要 Apple 芯片。
 
-Build on an Apple silicon Mac with Go 1.23+, Xcode command line tools, a macOS SDK and a desktop session. The test runner uses temporary homes, local fixture archives and simulated devices. Opening the actual app uses your normal SDK and AVDs.
+Build on a Mac with Go 1.23+, Xcode command line tools, a macOS SDK and a desktop session. The tests and artwork generator run on the host architecture. The final app targets Apple silicon even on Intel runners. The test runner uses temporary homes, local fixture archives and simulated devices. Opening the actual app uses your normal SDK and AVDs.
 
 ```sh
 git clone https://github.com/WD-CHINA/AndroidPad.git

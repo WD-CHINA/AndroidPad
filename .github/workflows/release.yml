@@ -16,7 +16,7 @@ jobs:
       matrix:
         include:
           - platform: macos
-            runner: macos-26
+            runner: macos-26-intel
           - platform: windows
             runner: windows-2025
           - platform: linux
@@ -43,7 +43,7 @@ jobs:
       - name: Build and verify the macOS app
         if: runner.os == 'macOS'
         run: |
-          test "$(uname -m)" = arm64
+          uname -m
           ./build.sh
           app='安卓启动台.app'
           version=$(plutil -extract CFBundleShortVersionString raw "build/$app/Contents/Info.plist")

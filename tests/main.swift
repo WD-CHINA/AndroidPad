@@ -29,9 +29,14 @@ func exercise() throws {
         #!/bin/sh
         echo "$*" >> "$ANDROID_HOME/launches"
         """)
-    try write(sdk.appendingPathComponent("emulator/qemu/darwin-aarch64/qemu-system-aarch64"),"fixture")
+    #if arch(x86_64)
+    let cpu="x86_64", abi="x86_64"
+    #else
+    let cpu="aarch64", abi="arm64-v8a"
+    #endif
+    try write(sdk.appendingPathComponent("emulator/qemu/darwin-\(cpu)/qemu-system-\(cpu)"),"fixture")
     for file in ["system.img","vendor.img","kernel-ranchu","ramdisk.img"] {
-        try write(sdk.appendingPathComponent("system-images/android-36.1/google_apis_playstore/arm64-v8a/"+file),"fixture")
+        try write(sdk.appendingPathComponent("system-images/android-36.1/google_apis_playstore/\(abi)/"+file),"fixture")
     }
     var snapshot=try Core.start(home:home.path)
     let deadline=Date().addingTimeInterval(15)
