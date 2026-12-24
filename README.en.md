@@ -32,4 +32,4 @@ The Mac SDK lives in `~/Library/Android/sdk`, the Windows SDK in `%LOCALAPPDATA%
 
 Devices live in `.android/avd` under your home directory. The native Mac launcher keeps the 2.0 and 2.1 template `Medium_Phone_API_36.1` and its managed devices. The portable editions create `AndroidPad_1`. Conflicting device registrations and incomplete SDK folders are preserved for manual review. Removing a powered-off secondary device moves it to the Trash on Mac or to `AndroidPad-Recovery` under the AVD directory on Windows and Linux.
 
-[MIT license](LICENSE). Google SDK components and system images are fetched independently under [Google's terms](https://developer.android.com/studio/terms). AndroidPad is an independent project. All third-party marks belong to their respective owners.
+[MITNC-1.0 license](LICENSE). Google SDK components and system images are fetched independently under [Google's terms](https://developer.android.com/studio/terms). AndroidPad is an independent project. All third-party marks belong to their respective owners.

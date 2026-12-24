@@ -50,6 +50,6 @@ macOS 沿用 2.0 和 2.1 版的 `Medium_Phone_API_36.1` 和由启动台创建的
 
 ## 许可
 
-[MIT 许可证](LICENSE) · [报告问题](https://github.com/WD-CHINA/AndroidPad/issues)
+[MITNC-1.0 许可证](LICENSE) · [报告问题](https://github.com/WD-CHINA/AndroidPad/issues)
 
 AndroidPad 是独立项目。Google 的 SDK 和系统镜像受各自的[许可条款](https://developer.android.com/studio/terms)约束。Android、Google Play 和 ChatGPT 等名称与标志归各自权利人所有。
