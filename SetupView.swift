@@ -1,74 +1,85 @@
 import AppKit
 import SwiftUI
 
+private func amount(_ size: Int64) -> String {
+    ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
+}
+
+struct SetupPlan {
+    let packages: [SDKPackage]
+    let createDevice: Bool
+    var size: Int64 { packages.reduce(0) { $0 + $1.size } }
+    var licenses: [SDKPackage] {
+        var seen = Set<String>()
+        return packages.filter { seen.insert($0.licenseID).inserted }
+    }
+}
+
 final class SetupModel: ObservableObject {
-    enum Phase {case checking, consent, installing, cancelling, failed}
-    @Published var phase=Phase.checking
-    @Published var plan:SetupPlan?
-    @Published var progress=SetupProgress("正在检查 Android 环境","检查本机组件和虚拟机",0)
-    @Published var accepted=false
-    @Published var message=""
-    private var current:SDKInstaller?
-    var finished:((Bool)->Void)?
-    var terminating=false
-    var active:Bool {current != nil}
+    enum Phase { case checking, consent, installing, cancelling, failed }
+    struct Progress {
+        var title = ""
+        var detail = ""
+        var fraction = 0.0
+    }
+    @Published var phase = Phase.checking
+    @Published var plan: SetupPlan?
+    @Published var progress = Progress()
+    @Published var accepted = false
+    @Published var message = ""
+    var finished: ((Snapshot) -> Void)?
+    var terminating = false
+    var active: Bool { phase == .checking || phase == .installing || phase == .cancelling }
+
     func check() {
-        guard current==nil else{return}
+        accepted = false
+        plan = nil
         phase = .checking
-        accepted=false
-        plan=nil
-        let worker=SDKInstaller()
-        current=worker
-        DispatchQueue.global(qos:.userInitiated).async {
-            let result=Result {try worker.plan()}
-            DispatchQueue.main.async {
-                self.current=nil
-                guard !self.terminating else{NSApp.reply(toApplicationShouldTerminate:true);return}
-                do {
-                    try worker.transfer.checkCancellation()
-                    let plan=try result.get()
-                    self.plan=plan
-                    if plan.packages.isEmpty {self.install()} else {self.phase = .consent}
-                } catch {self.failed(error)}
-            }
-        }
+        send("retry")
     }
     func install() {
-        guard let plan=plan,current==nil,accepted || plan.packages.isEmpty else{return}
-        let worker=SDKInstaller()
-        current=worker
-        let consent=accepted
+        guard accepted, phase == .consent else { return }
         phase = .installing
-        progress=SetupProgress("正在准备安装","检查可用磁盘空间",0)
-        DispatchQueue.global(qos:.userInitiated).async {
-            let result=Result {
-                var lastUpdate=Date.distantPast,previous=""
-                try worker.install(plan,accepted:consent){p in
-                    if p.title != previous || Date().timeIntervalSince(lastUpdate)>0.12 {
-                        previous=p.title;lastUpdate=Date()
-                        DispatchQueue.main.async {
-                            guard self.current === worker,self.phase == .installing else{return}
-                            self.progress=p
-                        }
-                    }
-                }
-            }
-            DispatchQueue.main.async {
-                self.current=nil
-                guard !self.terminating else{NSApp.reply(toApplicationShouldTerminate:true);return}
-                switch result {
-                case .success:self.finished?(plan.createDevice)
-                case .failure(let error):self.failed(error)
-                }
-            }
-        }
+        send("install")
     }
     func cancel() {
-        if let worker=current {phase = .cancelling;worker.transfer.cancel()}
+        guard active, phase != .cancelling else { return }
+        phase = .cancelling
+        // The single outstanding poll will observe cancellation or completion.
+        do { _ = try Core.send(.init("cancel")) }
+        catch { failed(error.localizedDescription) }
     }
-    private func failed(_ error:Error) {
-        message=phase == .cancelling ? "安装已暂停。已下载的部分会保留，重试时可继续下载。" : error.localizedDescription
+    private func send(_ action: String) {
+        do { update(try Core.send(.init(action, accepted: accepted))) }
+        catch { failed(error.localizedDescription) }
+    }
+    private func failed(_ reason: String) {
+        message = reason
         phase = .failed
+        if terminating { NSApp.reply(toApplicationShouldTerminate: true) }
+    }
+    func update(_ state: Snapshot) {
+        if terminating && !["checking", "installing"].contains(state.phase) {
+            NSApp.reply(toApplicationShouldTerminate: true)
+            return
+        }
+        switch state.phase {
+        case "checking", "installing":
+            if phase != .cancelling {
+                phase = state.phase == "checking" ? .checking : .installing
+                progress = Progress(title: state.title, detail: amount(state.done)+" / "+amount(state.total),
+                                    fraction: min(1, Double(state.done) / Double(max(1,state.total))))
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now()+0.25) { [weak self] in
+                guard let self, self.active else { return }
+                self.send("state")
+            }
+        case "consent":
+            plan = SetupPlan(packages: state.packages ?? [], createDevice: state.createDevice)
+            phase = .consent
+        case "ready": finished?(state)
+        default: failed(state.detail)
+        }
     }
 }
 
@@ -104,16 +115,16 @@ struct SetupView:View {
                         HStack {
                             Text("从 Google 下载").font(.headline)
                             Spacer()
-                            Text("共 "+SDKInstaller.amount(plan.size)).font(.headline).monospacedDigit()
+                            Text("共 "+amount(plan.size)).font(.headline).monospacedDigit()
                         }
                         VStack(spacing:0) {
-                            ForEach(plan.packages,id:\.part) { item in
+                            ForEach(plan.packages,id:\.key) { item in
                                 HStack(spacing:9) {
-                                    Image(systemName:item.part == .image ? "square.stack.3d.up" : item.part == .tools ? "wrench.and.screwdriver" : "iphone")
+                                    Image(systemName:item.key == "image" ? "square.stack.3d.up" : item.key == "tools" ? "wrench.and.screwdriver" : "iphone")
                                         .frame(width:18).foregroundStyle(.secondary)
-                                    Text(item.part.title).fontWeight(.medium)
+                                    Text(item.title).fontWeight(.medium)
                                     Spacer()
-                                    Text(SDKInstaller.amount(item.size)).foregroundStyle(.secondary).monospacedDigit()
+                                    Text(amount(item.size)).foregroundStyle(.secondary).monospacedDigit()
                                 }.padding(.horizontal,13).frame(height:39)
                             }
                         }.background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:10))

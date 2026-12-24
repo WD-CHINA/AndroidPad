@@ -1,8 +1,10 @@
 # AndroidPad · 安卓启动台
 
-[English](README.en.md) · [下载 v2.1](https://github.com/WD-CHINA/AndroidPad/releases/tag/v2.1) · [构建与测试](CONTRIBUTING.md)
+[English](README.en.md) · [下载 v2.2](https://github.com/WD-CHINA/AndroidPad/releases/tag/v2.2) · [构建与测试](CONTRIBUTING.md)
 
 在电脑上管理带 Google Play 的 Android 虚拟机。**首次启动会检查本机环境，确认 Google 许可条款后自动下载缺少的 SDK 组件、创建第一台设备并启动。** 无需预装 Android Studio、Java 或手动配置 AVD。
+
+从 v2.2 开始，macOS、Windows 和 Linux 版本共用[同一套 Go 核心](portable/internal/core)，统一处理 SDK 安装、虚拟机管理和 ADB 操作。macOS 通过静态链接保留 SwiftUI 原生界面和 Dock 功能，Windows 和 Linux 继续使用本机网页面板。
 
 <img src="docs/manager.png" width="790" alt="macOS 设备管理器中有两台正在运行的 Android 虚拟机">
 
@@ -10,11 +12,11 @@
 
 | 系统 | 下载 | 打开方式 |
 | --- | --- | --- |
-| macOS 14 及以上 · Apple 芯片 | [macOS ARM64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.1/AndroidPad-2.1-macos-arm64.zip) | 解压，将「安卓启动台.app」移到「应用程序」后打开 |
-| Windows · Intel / AMD 64 位 | [Windows x64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.1/AndroidPad-2.1-windows-x64.exe) | 双击运行便携版 EXE，保留该文件供下次使用 |
-| Linux 图形桌面 · Intel / AMD 64 位 | [Linux x86_64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.1/AndroidPad-2.1-linux-x86_64.tar.gz) | 解压后运行目录里的 `./AndroidPad`，需有默认浏览器和 `xdg-open` |
+| macOS 14 及以上 · Apple 芯片 | [macOS ARM64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/AndroidPad-2.2-macos-arm64.zip) | 解压，将「安卓启动台.app」移到「应用程序」后打开 |
+| Windows · Intel / AMD 64 位 | [Windows x64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/AndroidPad-2.2-windows-x64.exe) | 双击运行便携版 EXE，保留该文件供下次使用 |
+| Linux 图形桌面 · Intel / AMD 64 位 | [Linux x86_64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/AndroidPad-2.2-linux-x86_64.tar.gz) | 解压后运行目录里的 `./AndroidPad`，需有默认浏览器和 `xdg-open` |
 
-macOS 版使用本机临时签名，未经 Apple 公证。Windows 版未做商业代码签名。系统可能提示未知开发者。可以[核对 SHA-256](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.1/SHA256SUMS) 或[自行构建](CONTRIBUTING.md)。
+macOS 版使用本机临时签名，未经 Apple 公证。Windows 版未做商业代码签名。系统可能提示未知开发者。可以[核对 SHA-256](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/SHA256SUMS) 或[自行构建](CONTRIBUTING.md)。
 
 ## 第一次打开
 
@@ -44,7 +46,7 @@ macOS 版使用本机临时签名，未经 Apple 公证。Windows 版未做商�
 
 Windows 和 Linux 优先读取指向绝对路径的 `ANDROID_HOME`，其次读取 `ANDROID_SDK_ROOT`。应用不会修改全局环境变量。已有完整组件会被复用。安装中断后可重试，服务器支持时会续传。已有目录损坏或同名配置冲突时会提示处理，避免覆盖用户数据。
 
-macOS 沿用 2.0 版的 `Medium_Phone_API_36.1` 和由启动台创建的设备。Windows 和 Linux 使用 `AndroidPad_1` 作为主设备。其他工具创建的任意 AVD 不会自动加入列表。安装包不附带 SDK、系统镜像、应用或账号数据。
+macOS 沿用 2.0 和 2.1 版的 `Medium_Phone_API_36.1` 和由启动台创建的设备。Windows 和 Linux 使用 `AndroidPad_1` 作为主设备。其他工具创建的任意 AVD 不会自动加入列表。安装包不附带 SDK、系统镜像、应用或账号数据。
 
 ## 许可
 

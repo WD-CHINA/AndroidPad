@@ -18,7 +18,7 @@ private struct DeviceRow:View {
         Button {fleet.selected=model.id} label:{
             HStack(spacing:11) {
                 ScenicPhone().frame(width:24,height:46)
-                    .hueRotation(.degrees(model.id==Engine.name ? 0 : 72))
+                    .hueRotation(.degrees(model === fleet.devices.first ? 0 : 72))
                 VStack(alignment:.leading,spacing:5) {
                     HStack(spacing:5) {
                         Text(model.label).font(.system(size:14,weight:.semibold)).lineLimit(1)
@@ -47,7 +47,7 @@ private struct DeviceRow:View {
             Button("打开模拟器") {fleet.selected=model.id;model.openFromDock()}
             Button("设为 Dock 默认设备") {fleet.setDefault(model)}.disabled(fleet.preferred==model.id)
             Button("重命名…") {fleet.edit(model)}
-            if model.id != Engine.name {
+            if model !== fleet.devices.first {
                 Divider()
                 Button("移除虚拟机…",role:.destructive) {fleet.remove(model)}.disabled(!fleet.canRemove(model))
             }

@@ -4,17 +4,19 @@
 
 Manage multiple Android virtual devices with Google Play. On first launch, AndroidPad checks for existing components. After you review and accept the applicable Google terms, it downloads the missing SDK tools and system image, creates the first AVD and starts it. No separate Android Studio or Java installation is required. The interface is in Simplified Chinese.
 
+Since v2.2, AndroidPad uses [one Go core](portable/internal/core) for SDK setup, AVD management and ADB commands on all three platforms. macOS links it into the native SwiftUI app and keeps its Dock integration. Windows and Linux use the same core with a local browser panel.
+
 <img src="docs/manager.png" width="790" alt="The native macOS manager with two running Android devices">
 
 ## Downloads
 
 | Platform | Installation |
 | --- | --- |
-| [macOS 14+, Apple silicon](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.1/AndroidPad-2.1-macos-arm64.zip) | Extract the ZIP and move `安卓启动台.app` to Applications. |
-| [Windows x64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.1/AndroidPad-2.1-windows-x64.exe) | Run the portable EXE. |
-| [Linux x86_64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.1/AndroidPad-2.1-linux-x86_64.tar.gz) | Extract and run `./AndroidPad` on a graphical desktop with a browser and `xdg-open`. |
+| [macOS 14+, Apple silicon](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/AndroidPad-2.2-macos-arm64.zip) | Extract the ZIP and move `安卓启动台.app` to Applications. |
+| [Windows x64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/AndroidPad-2.2-windows-x64.exe) | Run the portable EXE. |
+| [Linux x86_64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/AndroidPad-2.2-linux-x86_64.tar.gz) | Extract and run `./AndroidPad` on a graphical desktop with a browser and `xdg-open`. |
 
-The Mac build is ad hoc signed without notarization. The Windows build is unsigned. Your OS may show a warning. [Verify the checksums](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.1/SHA256SUMS) or [build locally](CONTRIBUTING.md).
+The Mac build is ad hoc signed without notarization. The Windows build is unsigned. Your OS may show a warning. [Verify the checksums](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/SHA256SUMS) or [build locally](CONTRIBUTING.md).
 
 ## First use
 
@@ -28,6 +30,6 @@ The Mac build is ad hoc signed without notarization. The Windows build is unsign
 
 The Mac SDK lives in `~/Library/Android/sdk`, the Windows SDK in `%LOCALAPPDATA%\Android\Sdk`, and the Linux SDK in `~/Android/Sdk`. Windows and Linux respect absolute paths in `ANDROID_HOME` or `ANDROID_SDK_ROOT`, in that order. Global environment variables remain unchanged.
 
-Devices live in `.android/avd` under your home directory. The native Mac launcher keeps the 2.0 template `Medium_Phone_API_36.1` and its managed devices. The portable editions create `AndroidPad_1`. Conflicting device registrations and incomplete SDK folders are preserved for manual review. Removing a powered-off secondary device moves it to the Trash on Mac or to `AndroidPad-Recovery` under the AVD directory on Windows and Linux.
+Devices live in `.android/avd` under your home directory. The native Mac launcher keeps the 2.0 and 2.1 template `Medium_Phone_API_36.1` and its managed devices. The portable editions create `AndroidPad_1`. Conflicting device registrations and incomplete SDK folders are preserved for manual review. Removing a powered-off secondary device moves it to the Trash on Mac or to `AndroidPad-Recovery` under the AVD directory on Windows and Linux.
 
 [MIT license](LICENSE). Google SDK components and system images are fetched independently under [Google's terms](https://developer.android.com/studio/terms). AndroidPad is an independent project. All third-party marks belong to their respective owners.

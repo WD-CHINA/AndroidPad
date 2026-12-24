@@ -22,13 +22,15 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/WD-CHINA/AndroidPad/portable/internal/core"
 )
 
 //go:embed web/index.html web/style.css web/app.js
 var webFiles embed.FS
 
 type panel struct {
-	manager     *manager
+	manager     *core.Manager
 	host, token string
 	last        atomic.Int64
 }
@@ -69,20 +71,20 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.last.Store(time.Now().Unix())
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/api/state":
-		sendJSON(w, 200, p.manager.snapshot())
+		sendJSON(w, 200, p.manager.Snapshot())
 	case r.Method == "POST" && r.URL.Path == "/api/action":
 		if strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]) != "application/json" {
 			sendJSON(w, 415, map[string]string{"error": "未知请求格式"})
 			return
 		}
-		var q panelRequest
+		var q core.Request
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 		dec.DisallowUnknownFields()
 		if dec.Decode(&q) != nil || dec.Decode(&struct{}{}) != io.EOF {
 			sendJSON(w, 400, map[string]string{"error": "请求无效"})
 			return
 		}
-		if err := p.manager.action(q); err != nil {
+		if err := p.manager.Action(q); err != nil {
 			sendJSON(w, 409, map[string]string{"error": err.Error()})
 			return
 		}
@@ -145,7 +147,7 @@ func launchManager() error {
 	if err = os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	if !padDir(dir) {
+	if !core.IsDirectory(dir) {
 		return errors.New("无法验证本机缓存目录")
 	}
 	lock, err := os.OpenFile(filepath.Join(dir, "manager.lock"), os.O_CREATE|os.O_RDWR, 0600)
@@ -154,9 +156,9 @@ func launchManager() error {
 	}
 	defer lock.Close()
 	endpoint := filepath.Join(dir, "session")
-	if !padLock(lock) {
+	if !core.TryLock(lock) {
 		for i := 0; i < 20; i++ {
-			if data := padRead(endpoint); len(data) > 0 {
+			if data := core.ReadSmallFile(endpoint); len(data) > 0 {
 				return openPanel(string(data))
 			}
 			time.Sleep(100 * time.Millisecond)
@@ -173,7 +175,7 @@ func launchManager() error {
 	if _, err = rand.Read(random[:]); err != nil {
 		return err
 	}
-	m := newManager(sdk, avds, filepath.Join(dir, "Downloads"))
+	m := core.NewManager(sdk, avds, filepath.Join(dir, "Downloads"))
 	p := &panel{host: listener.Addr().String(), token: hex.EncodeToString(random[:]), manager: m}
 	p.last.Store(time.Now().Unix())
 	srv := &http.Server{Handler: p, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
@@ -181,7 +183,7 @@ func launchManager() error {
 	go func() { done <- srv.Serve(listener) }()
 	defer srv.Close()
 	address := "http://" + p.host + "/#" + p.token
-	if err = padNew(endpoint, []byte(address)); err != nil {
+	if err = core.WriteNewFile(endpoint, []byte(address)); err != nil {
 		return err
 	}
 	defer os.Remove(endpoint)
@@ -191,7 +193,7 @@ func launchManager() error {
 	} else if err = openPanel(address); err != nil {
 		return fmt.Errorf("无法打开默认浏览器，请检查桌面环境和浏览器设置。%w", err)
 	}
-	if err = m.begin("check", false); err != nil {
+	if err = m.Begin("check", false); err != nil {
 		return err
 	}
 	tick := time.NewTicker(3 * time.Second)
@@ -201,13 +203,13 @@ func launchManager() error {
 		case err := <-done:
 			return err
 		case <-tick.C:
-			s := m.snapshot()
+			s := m.Snapshot()
 			// A closed tab does not stop a download or kill an emulator.
 			if !s.Busy && s.Phase != "installing" && time.Now().Unix()-p.last.Load() > 180 {
 				return nil
 			}
 			if s.Phase == "ready" {
-				go m.refresh()
+				go m.Refresh()
 			}
 		}
 	}

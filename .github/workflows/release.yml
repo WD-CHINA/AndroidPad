@@ -1,0 +1,109 @@
+name: Build and release AndroidPad
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and package (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos
+            runner: macos-15
+          - platform: windows
+            runner: windows-2025
+          - platform: linux
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Run tests and vet
+        run: ./tests/run.sh
+      - name: Check for data races
+        if: runner.os == 'Linux'
+        working-directory: portable
+        run: go test -race ./...
+      - name: Build and verify the macOS app
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          ./build.sh
+          app='安卓启动台.app'
+          version=$(plutil -extract CFBundleShortVersionString raw "build/$app/Contents/Info.plist")
+          mkdir -p dist
+          zip="dist/AndroidPad-$version-macos-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent "build/$app" "$zip"
+          ditto -x -k "$zip" "$RUNNER_TEMP/verify"
+          codesign --verify --strict "$RUNNER_TEMP/verify/$app"
+          lipo -verify_arch arm64 "$RUNNER_TEMP/verify/$app/Contents/MacOS/AndroidPad"
+      - name: Build the portable app
+        if: runner.os != 'macOS'
+        run: ./portable/build.sh ../dist "${{ matrix.platform }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: androidpad-${{ matrix.platform }}
+          path: dist/AndroidPad-*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: androidpad-*
+          merge-multiple: true
+          path: dist
+      - name: Verify packages and generate SHA256SUMS
+        shell: bash
+        run: |
+          version=$(python3 -c 'import plistlib; print(plistlib.load(open("Info.plist", "rb"))["CFBundleShortVersionString"])')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+            test -s "docs/releases/v$version.md"
+          fi
+          cd dist
+          prefix="AndroidPad-$version"
+          unzip -tq "$prefix-macos-arm64.zip"
+          file "$prefix-windows-x64.exe" | grep -E 'PE32\+.*x86-64'
+          tar -xzOf "$prefix-linux-x86_64.tar.gz" AndroidPad > "$RUNNER_TEMP/AndroidPad"
+          file "$RUNNER_TEMP/AndroidPad" | grep -E 'ELF 64-bit.*x86-64'
+          sha256sum "$prefix-macos-arm64.zip" "$prefix-windows-x64.exe" "$prefix-linux-x86_64.tar.gz" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Publish the tagged release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: dist
+        shell: bash
+        run: |
+          prefix="AndroidPad-${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "AndroidPad ${GITHUB_REF_NAME#v} · 安卓启动台" \
+            --notes-file "../docs/releases/$GITHUB_REF_NAME.md" \
+            "$prefix-macos-arm64.zip" "$prefix-windows-x64.exe" "$prefix-linux-x86_64.tar.gz" SHA256SUMS

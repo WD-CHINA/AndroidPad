@@ -170,9 +170,9 @@ struct PadView:View {
                     Button("冷启动"){model.perform(.device,cold:true)}.disabled(model.report.state != .off || model.busy)
                     Button("重新启动…"){model.request(.restart)}.disabled(!model.report.canClose || model.busy)
                     Divider()
-                    Button("打开设备文件夹"){NSWorkspace.shared.open(URL(fileURLWithPath:model.engine.disk))}
+                    Button("打开设备文件夹"){if let path=model.report.directory {NSWorkspace.shared.open(URL(fileURLWithPath:path))}}
                     Button("查看本次启动日志"){if let log=model.log{NSWorkspace.shared.open(log)}}.disabled(model.log==nil)
-                    if model.id != Engine.name {
+                    if model !== fleet.devices.first {
                         Divider()
                         Button("移除虚拟机…",role:.destructive){fleet.remove(model)}.disabled(!fleet.canRemove(model))
                     }
@@ -182,7 +182,7 @@ struct PadView:View {
             .frame(height:52).overlay(Text("安卓启动台").font(.system(size:14,weight:.semibold)).allowsHitTesting(false))
             VStack(alignment:.leading,spacing:0) {
                 ZStack(alignment:.leading) {
-                    Backdrop().hueRotation(.degrees(model.id==Engine.name ? 0 : 72))
+                    Backdrop().hueRotation(.degrees(model === fleet.devices.first ? 0 : 72))
                     VStack(alignment:.leading,spacing:0) {
                         HStack(spacing:8) {
                             Circle().fill(status).frame(width:8,height:8).shadow(color:status.opacity(0.6),radius:4)

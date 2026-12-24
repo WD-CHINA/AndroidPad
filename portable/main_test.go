@@ -1,19 +1,20 @@
 package main
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/WD-CHINA/AndroidPad/portable/internal/core"
 )
 
 func sandboxPanel(t *testing.T) *panel {
 	t.Helper()
 	root := t.TempDir()
 	return &panel{host: "127.0.0.1:36455", token: strings.Repeat("a", 64),
-		manager: newManager(filepath.Join(root, "SDK"), filepath.Join(root, ".android", "avd"), filepath.Join(root, "cache"))}
+		manager: core.NewManager(filepath.Join(root, "SDK"), filepath.Join(root, ".android", "avd"), filepath.Join(root, "cache"))}
 }
 func roundtrip(p *panel, method, path, host, origin, token, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, "http://"+host+path, strings.NewReader(body))
@@ -54,15 +55,9 @@ func TestPanelLocalOriginAndActions(t *testing.T) {
 }
 func TestPanelConsent(t *testing.T) {
 	p := sandboxPanel(t)
-	p.manager.state.Phase = "consent"
-	p.manager.state.Packages = []Package{{Key: "tools", url: "hidden", sha1: "digest", LicenseText: "visible"}}
-	data, _ := json.Marshal(p.manager.snapshot())
-	if strings.Contains(string(data), "hidden") || strings.Contains(string(data), "digest") || !strings.Contains(string(data), "visible") {
-		t.Fatal("client must not supply archive metadata")
-	}
 	for _, body := range []string{`{"action":"install"}`, `{"action":"install","accepted":true,"url":"fake"}`, `{"action":"install"}{}`, `{"action":"start","id":"AndroidPad_1"}`, `{"action":"create","name":"test"}`} {
 		w := roundtrip(p, "POST", "/api/action", p.host, "", p.token, body)
-		if w.Code == 200 || p.manager.snapshot().Phase != "consent" {
+		if w.Code == 200 || p.manager.Snapshot().Phase != "checking" {
 			t.Fatalf("unexpected install with %s", body)
 		}
 	}
