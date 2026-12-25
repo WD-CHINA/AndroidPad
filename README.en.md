@@ -12,11 +12,11 @@ Since v2.2, AndroidPad uses [one Go core](portable/internal/core) for SDK setup,
 
 | Platform | Installation |
 | --- | --- |
-| [macOS 14+, Apple silicon](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/AndroidPad-2.3-macos-arm64.zip) | Extract the ZIP and move `安卓启动台.app` to Applications. |
-| [Windows x64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/AndroidPad-2.3-windows-x64.exe) | Run the portable EXE. |
-| [Linux x86_64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/AndroidPad-2.3-linux-x86_64.tar.gz) | Extract and run `./AndroidPad` on a graphical desktop with a browser and `xdg-open`. |
+| [macOS 14+, Apple silicon](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3.1/AndroidPad-2.3.1-macos-arm64.zip) | Extract the ZIP and move `安卓启动台.app` to Applications. |
+| [Windows x64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3.1/AndroidPad-2.3.1-windows-x64.exe) | Run the portable EXE. |
+| [Linux x86_64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3.1/AndroidPad-2.3.1-linux-x86_64.tar.gz) | Extract and run `./AndroidPad` on a graphical desktop with a browser and `xdg-open`. |
 
-The Mac build is ad hoc signed without notarization. The Windows build is unsigned. Your OS may show a warning. [Verify the checksums](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/SHA256SUMS) or [build locally](CONTRIBUTING.md).
+The Mac build is ad hoc signed without notarization. The Windows build is unsigned. Your OS may show a warning. [Verify the checksums](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3.1/SHA256SUMS) or [build locally](CONTRIBUTING.md).
 
 ## First use
 

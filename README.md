@@ -1,6 +1,6 @@
 # AndroidPad · 安卓启动台
 
-[English](README.en.md) · [下载 v2.3](https://github.com/WD-CHINA/AndroidPad/releases/tag/v2.3) · [构建与测试](CONTRIBUTING.md)
+[English](README.en.md) · [下载 v2.3.1](https://github.com/WD-CHINA/AndroidPad/releases/tag/v2.3.1) · [构建与测试](CONTRIBUTING.md)
 
 在电脑上管理带 Google Play 的 Android 虚拟机。**首次启动会检查本机环境，确认 Google 许可条款后自动下载缺少的 SDK 组件、创建第一台设备并启动。** 无需预装 Android Studio、Java 或手动配置 AVD。
 
@@ -12,11 +12,11 @@
 
 | 系统 | 下载 | 打开方式 |
 | --- | --- | --- |
-| macOS 14 及以上 · Apple 芯片 | [macOS ARM64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/AndroidPad-2.3-macos-arm64.zip) | 解压，将「安卓启动台.app」移到「应用程序」后打开 |
-| Windows · Intel / AMD 64 位 | [Windows x64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/AndroidPad-2.3-windows-x64.exe) | 双击运行便携版 EXE，保留该文件供下次使用 |
-| Linux 图形桌面 · Intel / AMD 64 位 | [Linux x86_64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/AndroidPad-2.3-linux-x86_64.tar.gz) | 解压后运行目录里的 `./AndroidPad`，需有默认浏览器和 `xdg-open` |
+| macOS 14 及以上 · Apple 芯片 | [macOS ARM64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3.1/AndroidPad-2.3.1-macos-arm64.zip) | 解压，将「安卓启动台.app」移到「应用程序」后打开 |
+| Windows · Intel / AMD 64 位 | [Windows x64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3.1/AndroidPad-2.3.1-windows-x64.exe) | 双击运行便携版 EXE，保留该文件供下次使用 |
+| Linux 图形桌面 · Intel / AMD 64 位 | [Linux x86_64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3.1/AndroidPad-2.3.1-linux-x86_64.tar.gz) | 解压后运行目录里的 `./AndroidPad`，需有默认浏览器和 `xdg-open` |
 
-macOS 版使用本机临时签名，未经 Apple 公证。Windows 版未做商业代码签名。系统可能提示未知开发者。可以[核对 SHA-256](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/SHA256SUMS) 或[自行构建](CONTRIBUTING.md)。
+macOS 版使用本机临时签名，未经 Apple 公证。Windows 版未做商业代码签名。系统可能提示未知开发者。可以[核对 SHA-256](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3.1/SHA256SUMS) 或[自行构建](CONTRIBUTING.md)。
 
 ## 第一次打开
 
