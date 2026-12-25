@@ -720,6 +720,7 @@ func (d *Devices) start(id string, cold bool) error {
 	}
 	defer log.Close()
 	args := []string{"-avd", id, "-cores", "4"}
+	args = append(args, d.emulatorGPUArgs()...)
 	args = append(args, d.emulatorCompatibilityArgs()...)
 	if cold || staleSnapshot(d.dir(id)) {
 		args = append(args, "-no-snapshot-load")

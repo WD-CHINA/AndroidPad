@@ -17,3 +17,13 @@ func (d *Devices) emulatorCompatibilityArgs() []string {
 		return nil
 	}
 }
+
+// Apple silicon GUI launches force host Metal/MoltenVK rendering so API 36+
+// images do not fall back to lavapipe/swangle under -gpu auto, which can stall
+// windowed frames with vkWaitForFences VK_TIMEOUT.
+func (d *Devices) emulatorGPUArgs() []string {
+	if d.mac && d.abi == "arm64-v8a" {
+		return []string{"-gpu", "host"}
+	}
+	return nil
+}

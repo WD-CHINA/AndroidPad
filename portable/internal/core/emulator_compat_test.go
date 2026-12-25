@@ -35,3 +35,21 @@ func TestEmulatorCompatibilityArgs(t *testing.T) {
 		}
 	}
 }
+
+func TestEmulatorGPUArgs(t *testing.T) {
+	for _, c := range []struct {
+		mac  bool
+		abi  string
+		want []string
+	}{
+		{true, "arm64-v8a", []string{"-gpu", "host"}},
+		{true, "x86_64", nil},
+		{false, "arm64-v8a", nil},
+	} {
+		d := NewDevices(t.TempDir(), "", c.abi)
+		d.mac = c.mac
+		if got := d.emulatorGPUArgs(); !slices.Equal(got, c.want) {
+			t.Fatalf("mac=%v abi=%q: got %v, want %v", c.mac, c.abi, got, c.want)
+		}
+	}
+}
