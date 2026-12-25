@@ -12,12 +12,21 @@ import (
 // in this allowlist may be inherited from the old Mac device. Never copy
 // account data, identifiers, snapshots or references to existing disks.
 func (d *Devices) settings(id, name string) ([]byte, error) {
+	return d.settingsForTarget(id, name, androidTarget)
+}
+
+func (d *Devices) settingsForTarget(id, name, target string) ([]byte, error) {
+	return d.imageSettings(id, name, target, true)
+}
+
+func (d *Devices) imageSettings(id, name, target string, inherit bool) ([]byte, error) {
 	arch := d.abi
 	if arch == "arm64-v8a" {
 		arch = "arm64"
 	}
+	api, tag, display, image := d.targetImage(target)
 	cfg := map[string]string{
-		"PlayStore.enabled": "true", "abi.type": d.abi, "disk.dataPartition.size": "6G",
+		"PlayStore.enabled": strconv.FormatBool(tag == playTag), "abi.type": d.abi, "disk.dataPartition.size": "6G",
 		"hw.accelerometer": "yes", "hw.arc": "false", "hw.audioInput": "yes", "hw.battery": "yes",
 		"hw.camera.back": "virtualscene", "hw.camera.front": "emulated", "hw.cpu.arch": arch,
 		"hw.dPad": "no", "hw.device.manufacturer": "Generic", "hw.device.name": "medium_phone",
@@ -26,13 +35,13 @@ func (d *Devices) settings(id, name string) ([]byte, error) {
 		"hw.lcd.height": "2400", "hw.lcd.width": "1080", "hw.mainKeys": "no", "hw.ramSize": "2048",
 		"hw.sdCard": "yes", "hw.sensors.light": "yes", "hw.sensors.magnetic_field": "yes",
 		"hw.sensors.orientation": "yes", "hw.sensors.pressure": "yes", "hw.sensors.proximity": "yes",
-		"hw.trackBall": "no", "image.sysdir.1": d.image(), "runtime.network.latency": "none",
+		"hw.trackBall": "no", "image.sysdir.1": image, "runtime.network.latency": "none",
 		"runtime.network.speed": "full", "sdcard.size": "512M", "showDeviceFrame": "yes",
-		"skin.dynamic": "yes", "tag.display": "Google Play", "tag.displaynames": "Google Play",
-		"tag.id": playTag, "tag.ids": playTag,
-		"target": androidTarget, "vm.heapSize": "336",
+		"skin.dynamic": "yes", "tag.display": display, "tag.displaynames": display,
+		"tag.id": tag, "tag.ids": tag,
+		"target": api, "vm.heapSize": "336",
 	}
-	if d.mac && id != d.primary() {
+	if inherit && d.mac && id != d.primary() && target == androidTarget {
 		original := padIni(filepath.Join(d.dir(d.primary()), "config.ini"))
 		if original["AvdId"] != d.primary() {
 			return nil, errors.New("无法核对主设备配置，已保留原有数据。")

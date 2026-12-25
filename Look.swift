@@ -189,7 +189,7 @@ struct PadView:View {
                             Text(model.report.state.title).font(.system(size:13,weight:.medium))
                         }.foregroundStyle(.white)
                         Text(model.label).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:270,alignment:.leading).help(model.id).font(.system(size:29,weight:.bold,design:.rounded)).foregroundStyle(.white).padding(.top,10)
-                        Text("Google Play   ·   API 36.1   ·   ARM64").font(.system(size:13,weight:.medium)).foregroundStyle(Color(rgb:0xc6d7ed)).padding(.top,3)
+                        Text(model.report.imageSummary).font(.system(size:13,weight:.medium)).foregroundStyle(Color(rgb:0xc6d7ed)).padding(.top,3)
                         Spacer(minLength:12)
                         Button { model.perform(.device) } label:{
                             HStack(spacing:8) {
@@ -207,7 +207,9 @@ struct PadView:View {
                     if model.pending != nil {Button("取消等待"){model.cancelQueue()}.buttonStyle(.link)}
                 }.padding(.top,21).padding(.bottom,11)
                 HStack(spacing:12) {
-                    Tile(destination:.play){model.perform(.play)}.keyboardShortcut("1",modifiers:.command)
+                    if model.report.hasPlay {
+                        Tile(destination:.play){model.perform(.play)}.keyboardShortcut("1",modifiers:.command)
+                    }
                     Tile(destination:.chat){model.perform(.chat)}.keyboardShortcut("2",modifiers:.command)
                 }.disabled(model.busy || [.checking,.missing,.slow,.blocked].contains(model.report.state) || model.pending != nil)
                 HStack(spacing:7) {

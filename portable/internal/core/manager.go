@@ -14,26 +14,30 @@ import (
 )
 
 type State struct {
-	Phase        string    `json:"phase"`
-	Title        string    `json:"title"`
-	Detail       string    `json:"detail"`
-	Done         int64     `json:"done"`
-	Total        int64     `json:"total"`
-	Packages     []Package `json:"packages"`
-	Devices      []Device  `json:"devices"`
-	Busy         bool      `json:"busy"`
-	CreateDevice bool      `json:"createDevice"`
-	RemovedBox   string    `json:"removedBox,omitempty"`
+	AndroidTargets []string  `json:"androidTargets,omitempty"`
+	Phase          string    `json:"phase"`
+	Title          string    `json:"title"`
+	Detail         string    `json:"detail"`
+	Done           int64     `json:"done"`
+	Total          int64     `json:"total"`
+	Packages       []Package `json:"packages"`
+	Devices        []Device  `json:"devices"`
+	Busy           bool      `json:"busy"`
+	CreateDevice   bool      `json:"createDevice"`
+	RemovedBox     string    `json:"removedBox,omitempty"`
 }
 type Request struct {
-	Action   string          `json:"action"`
-	ID       string          `json:"id"`
-	Name     string          `json:"name"`
-	Accepted bool            `json:"accepted"`
-	Host     *Host           `json:"host,omitempty"`
-	Targets  map[string]Host `json:"targets,omitempty"`
+	Fresh         *FreshDevice    `json:"fresh,omitempty"`
+	AndroidTarget string          `json:"androidTarget,omitempty"`
+	Action        string          `json:"action"`
+	ID            string          `json:"id"`
+	Name          string          `json:"name"`
+	Accepted      bool            `json:"accepted"`
+	Host          *Host           `json:"host,omitempty"`
+	Targets       map[string]Host `json:"targets,omitempty"`
 }
 type Manager struct {
+	fresh      *freshPlan
 	mu         sync.Mutex
 	state      State
 	sdk, cache string
@@ -310,7 +314,11 @@ func (m *Manager) Action(q Request) error {
 	var err error
 	switch q.Action {
 	case "create":
-		err = m.devices.Create(strings.TrimSpace(q.Name))
+		if q.Fresh != nil {
+			err = m.createFresh(strings.TrimSpace(q.Name), *q.Fresh, q.Accepted)
+		} else {
+			err = m.devices.createWithTarget(strings.TrimSpace(q.Name), q.AndroidTarget)
+		}
 	case "start", "cold":
 		if err = m.accelCheck(); err == nil {
 			err = m.devices.perform(q)

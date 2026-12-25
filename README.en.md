@@ -12,19 +12,21 @@ Since v2.2, AndroidPad uses [one Go core](portable/internal/core) for SDK setup,
 
 | Platform | Installation |
 | --- | --- |
-| [macOS 14+, Apple silicon](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/AndroidPad-2.2-macos-arm64.zip) | Extract the ZIP and move `安卓启动台.app` to Applications. |
-| [Windows x64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/AndroidPad-2.2-windows-x64.exe) | Run the portable EXE. |
-| [Linux x86_64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/AndroidPad-2.2-linux-x86_64.tar.gz) | Extract and run `./AndroidPad` on a graphical desktop with a browser and `xdg-open`. |
+| [macOS 14+, Apple silicon](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/AndroidPad-2.3-macos-arm64.zip) | Extract the ZIP and move `安卓启动台.app` to Applications. |
+| [Windows x64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/AndroidPad-2.3-windows-x64.exe) | Run the portable EXE. |
+| [Linux x86_64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/AndroidPad-2.3-linux-x86_64.tar.gz) | Extract and run `./AndroidPad` on a graphical desktop with a browser and `xdg-open`. |
 
-The Mac build is ad hoc signed without notarization. The Windows build is unsigned. Your OS may show a warning. [Verify the checksums](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/SHA256SUMS) or [build locally](CONTRIBUTING.md).
+The Mac build is ad hoc signed without notarization. The Windows build is unsigned. Your OS may show a warning. [Verify the checksums](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/SHA256SUMS) or [build locally](CONTRIBUTING.md).
 
 ## First use
 
 - Allow about 12 GB of free space and access to Google's SDK servers. Windows needs hardware virtualization and Windows Hypervisor Platform. Linux needs access to KVM and a graphical session. See [Google’s acceleration guide](https://developer.android.com/studio/run/emulator-acceleration).
 - Review the licenses, then start installation. A fresh download is about 2.4 GB. The launcher verifies the sizes and checksums of Platform-Tools, Android Emulator and the API 36.1 Google Play image. Retry an interrupted download to resume where supported.
 - Sign in to Google Play inside the emulator. Use **＋** and **全部启动** to create another device and start both. Each has independent storage. ChatGPT opens its Play Store listing when the app is missing.
-- **Mac** — Click the Dock icon to start or focus your default device. Right-click the running launcher and choose **显示启动台** to manage devices. Accessibility access is optional for restoring minimized windows and arranging them side by side.
+- **Mac** — Click the app or its Dock icon to open the manager. To start or focus a device directly, right-click the running launcher in the Dock and choose the device. Accessibility access is optional for restoring minimized windows and arranging them side by side.
 - **Windows and Linux** — A local management page opens in your browser. Emulators run in their own windows. The local service binds only to `127.0.0.1`. Keep the session URL private. Launch the program again to reopen the page. Closing the tab leaves downloads running. The service exits after about three idle minutes.
+
+On Apple silicon, select the Android release, Google Play preference and WebView version independently when creating a device. AndroidPad installs missing official images and verifies the configuration in a disposable headless emulator before registering an AVD with an empty data disk. Custom WebView builds are prepared in AOSP debug images. Version 83 uses the AOSP build, and versions 89, 99 and 100 use Bromite. Google Play images are checked against the provider they actually support.
 
 ## Existing environments
 

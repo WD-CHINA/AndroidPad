@@ -38,6 +38,14 @@ struct Report: Decodable {
     var directory: String?
     var log: String?
     var removeBlocked: Bool?
+    var imageAPI:String?
+    var imageType:String?
+    var hasPlay:Bool {imageType != "aosp"}
+    var imageSummary:String {
+        let system=imageAPI.map{"Android API "+$0} ?? "Android"
+        guard let imageType else {return system}
+        return system + (imageType == "aosp" ? " · AOSP" : " · Google Play")
+    }
     var target: Machine? { host?.visibleAndWritable == true ? host : nil }
     var canClose: Bool { host != nil && !serial.isEmpty }
 }
@@ -55,6 +63,7 @@ struct Snapshot: Decodable {
     let devices: [Report]?
     let createDevice: Bool
     let removedBox: String?
+    let androidTargets: [String]?
 }
 
 struct Failure: LocalizedError {
@@ -65,19 +74,29 @@ struct Failure: LocalizedError {
 // The Go archive owns the session. Neither side retains pointers into the
 // other's heap. SDK plans and local executable paths are never request fields.
 enum Core {
+    struct Fresh:Encodable {
+        let android:String
+        let play:Bool
+        let webView:String
+    }
+
     struct Request: Encodable {
         let action: String
         var id = ""
         var name = ""
         var accepted = false
+        var androidTarget: String?
+        var fresh:Fresh?
         var host: Machine?
         var targets: [String:Machine]?
         init(_ action: String, id: String = "", name: String = "", accepted: Bool = false,
-             host: Machine? = nil, targets: [String:Machine]? = nil) {
+             host: Machine? = nil, targets: [String:Machine]? = nil, androidTarget: String? = nil, fresh:Fresh? = nil) {
             self.action = action
             self.id = id
             self.name = name
             self.accepted = accepted
+            self.androidTarget = androidTarget
+            self.fresh=fresh
             self.host = host
             self.targets = targets
         }

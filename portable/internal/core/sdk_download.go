@@ -79,7 +79,7 @@ func sdkRetry(ctx context.Context, fn func() error) error {
 }
 
 func sdkMetadata(ctx context.Context, address string) ([]byte, error) {
-	if address != sdkRepo+"repository2-3.xml" && address != sdkImages+"sys-img2-3.xml" {
+	if address != sdkRepo+"repository2-3.xml" && address != sdkImages+"sys-img2-3.xml" && address != sdkAOSPImages+"sys-img2-3.xml" {
 		return nil, errors.New("无效的 Google SDK 目录地址")
 	}
 	var data []byte

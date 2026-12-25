@@ -1,6 +1,6 @@
 # AndroidPad · 安卓启动台
 
-[English](README.en.md) · [下载 v2.2](https://github.com/WD-CHINA/AndroidPad/releases/tag/v2.2) · [构建与测试](CONTRIBUTING.md)
+[English](README.en.md) · [下载 v2.3](https://github.com/WD-CHINA/AndroidPad/releases/tag/v2.3) · [构建与测试](CONTRIBUTING.md)
 
 在电脑上管理带 Google Play 的 Android 虚拟机。**首次启动会检查本机环境，确认 Google 许可条款后自动下载缺少的 SDK 组件、创建第一台设备并启动。** 无需预装 Android Studio、Java 或手动配置 AVD。
 
@@ -12,11 +12,11 @@
 
 | 系统 | 下载 | 打开方式 |
 | --- | --- | --- |
-| macOS 14 及以上 · Apple 芯片 | [macOS ARM64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/AndroidPad-2.2-macos-arm64.zip) | 解压，将「安卓启动台.app」移到「应用程序」后打开 |
-| Windows · Intel / AMD 64 位 | [Windows x64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/AndroidPad-2.2-windows-x64.exe) | 双击运行便携版 EXE，保留该文件供下次使用 |
-| Linux 图形桌面 · Intel / AMD 64 位 | [Linux x86_64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/AndroidPad-2.2-linux-x86_64.tar.gz) | 解压后运行目录里的 `./AndroidPad`，需有默认浏览器和 `xdg-open` |
+| macOS 14 及以上 · Apple 芯片 | [macOS ARM64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/AndroidPad-2.3-macos-arm64.zip) | 解压，将「安卓启动台.app」移到「应用程序」后打开 |
+| Windows · Intel / AMD 64 位 | [Windows x64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/AndroidPad-2.3-windows-x64.exe) | 双击运行便携版 EXE，保留该文件供下次使用 |
+| Linux 图形桌面 · Intel / AMD 64 位 | [Linux x86_64](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/AndroidPad-2.3-linux-x86_64.tar.gz) | 解压后运行目录里的 `./AndroidPad`，需有默认浏览器和 `xdg-open` |
 
-macOS 版使用本机临时签名，未经 Apple 公证。Windows 版未做商业代码签名。系统可能提示未知开发者。可以[核对 SHA-256](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.2/SHA256SUMS) 或[自行构建](CONTRIBUTING.md)。
+macOS 版使用本机临时签名，未经 Apple 公证。Windows 版未做商业代码签名。系统可能提示未知开发者。可以[核对 SHA-256](https://github.com/WD-CHINA/AndroidPad/releases/download/v2.3/SHA256SUMS) 或[自行构建](CONTRIBUTING.md)。
 
 ## 第一次打开
 
@@ -25,11 +25,13 @@ macOS 版使用本机临时签名，未经 Apple 公证。Windows 版未做商�
 3. 下载完成后自动校验、解压并创建「安卓 1」。模拟器首次开机需要一些时间。进入 Google Play 后，在模拟器内登录自己的账号。
 4. 需要双开时，打开管理面板，点 **＋** 创建第二台，再点「全部启动」。新设备使用独立数据盘，需单独登录。ChatGPT 快捷入口会启动已安装的应用，未安装时会尝试打开商店详情页。
 
+在 Apple 芯片 Mac 上，新建窗口可分别选 Android 版本、Google Play 和 WebView。工具会安装缺失的官方镜像并用临时虚拟机验证，成功后才登记使用空数据盘的新设备。自定义 WebView 在 AOSP 调试镜像中制备，83 使用 AOSP 构建，89、99、100 使用 Bromite 构建。Google Play 镜像只验证其系统实际支持的 WebView。
+
 <img src="docs/setup.png" width="490" alt="macOS 首次配置窗口，显示三项下载和 Google 许可条款">
 
 ## 管理设备
 
-**macOS**　单击 Dock 图标启动或唤醒星标设备。右键点按正在运行的启动台图标，选择设备名称或「显示启动台」。右键点按列表中的设备可以更改默认设备。按 ⌘N 新建、⌘R 刷新、⌘1 打开 Google Play、⌘2 打开 ChatGPT。并排排列和自动还原最小化窗口需要辅助功能权限，升级后可能需要重新授权。
+**macOS**　单击应用或 Dock 图标打开启动台。右键点按 Dock 图标并选择设备名称，可以启动或唤醒该设备。右键点按列表中的设备可以更改默认设备。按 ⌘N 新建、⌘R 刷新、⌘1 打开 Google Play、⌘2 打开 ChatGPT。并排排列和自动还原最小化窗口需要辅助功能权限，升级后可能需要重新授权。
 
 **Windows 和 Linux**　启动程序会在默认浏览器中打开这台电脑上的管理面板，模拟器在独立窗口中运行。服务仅监听 `127.0.0.1`。地址中的会话凭据只供本机使用，请勿分享。重新运行程序可再次打开面板。关掉网页后，安装任务会继续，管理服务空闲约三分钟后退出。
 

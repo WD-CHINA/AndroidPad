@@ -1,0 +1,3 @@
+<overlay>
+    <item target="xml/config_webview_packages" value="@xml/androidpad_webview_providers" />
+</overlay>

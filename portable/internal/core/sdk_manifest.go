@@ -11,6 +11,7 @@ import (
 )
 
 const sdkRepo = "https://dl.google.com/android/repository/"
+const sdkAOSPImages = sdkRepo + "sys-img/android/"
 const sdkImages = sdkRepo + "sys-img/" + playTag + "/"
 const sdkMaxXML = 16 << 20
 
@@ -72,7 +73,11 @@ func (p sdkPlatform) filename(key, file string) bool {
 	case "emulator":
 		pattern = `^emulator[-_]` + p.emulatorOS + "_" + p.arch + `-[0-9]+\.zip$`
 	case "image":
-		pattern = "^" + p.abi + "-" + regexp.QuoteMeta(androidAPI) + `_r[0-9]+\.zip$`
+		api := p.imageAPI
+		if api == "" {
+			api = androidAPI
+		}
+		pattern = "^" + p.abi + "-" + regexp.QuoteMeta(api) + `_r[0-9]+\.zip$`
 	default:
 		return false
 	}
@@ -84,8 +89,14 @@ func sdkBase(key string) string {
 	}
 	return sdkRepo
 }
+func (p sdkPlatform) packageBase(key string) string {
+	if key == "image" && p.imageBase != "" {
+		return p.imageBase
+	}
+	return sdkBase(key)
+}
 func (pkg Package) valid(platform sdkPlatform) bool {
-	base := sdkBase(pkg.Key)
+	base := platform.packageBase(pkg.Key)
 	return pkg.Size > 0 && pkg.Size < 32<<30 && pkg.Version != "" && strings.TrimSpace(pkg.LicenseText) != "" &&
 		regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`).MatchString(pkg.LicenseID) &&
 		regexp.MustCompile(`^[a-f0-9]{40}$`).MatchString(pkg.sha1) &&
@@ -147,7 +158,7 @@ func (index *sdkIndex) selectPackage(platform sdkPlatform, c sdkComponent) (Pack
 			if err != nil {
 				return Package{}, invalid
 			}
-			pkg.url = sdkBase(pkg.Key) + strings.TrimSpace(file.URL[0])
+			pkg.url = platform.packageBase(pkg.Key) + strings.TrimSpace(file.URL[0])
 			pkg.sha1 = strings.ToLower(strings.TrimSpace(file.Checksum[0].Value))
 			pkg.Size = int64(size)
 		}

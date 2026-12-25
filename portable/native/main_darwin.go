@@ -62,6 +62,18 @@ func AndroidPadRequest(payload *C.char) *C.char {
 	case "state":
 	case "refresh":
 		m.Refresh()
+	case "fresh-versions":
+		state := m.Snapshot()
+		state.AndroidTargets = m.FreshVersions()
+		return encode(state, nil)
+	case "plan-create":
+		if q.Fresh == nil {
+			return encode(core.State{}, errors.New("缺少新建设备配置"))
+		}
+		packages, e := m.PlanFresh(*q.Fresh)
+		state := m.Snapshot()
+		state.Packages = packages
+		return encode(state, e)
 	case "window":
 		d, e := m.Window(q.ID)
 		return encode(core.State{Devices: []core.Device{d}}, e)

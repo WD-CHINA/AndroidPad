@@ -209,6 +209,10 @@ final class Model: ObservableObject, Identifiable {
     }
     func perform(_ destination: Destination, cold: Bool=false) {
         guard !busy else {return}
+        if destination == .play && !report.hasPlay {
+            tell("此设备创建时未包含 Google Play。")
+            return
+        }
         if report.state == .blocked {
             if report.canClose { request(.replace,destination) } else { refresh() }
             return

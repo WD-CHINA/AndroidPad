@@ -26,6 +26,8 @@ const (
 )
 
 type Device struct {
+	ImageAPI      string `json:"imageAPI,omitempty"`
+	ImageType     string `json:"imageType,omitempty"`
 	Directory     string `json:"directory,omitempty"`
 	Host          *Host  `json:"host,omitempty"`
 	Log           string `json:"log,omitempty"`
@@ -281,6 +283,20 @@ func (d *Devices) EnsurePrimary() error {
 	return d.mutate(d.ensure)
 }
 func (d *Devices) Create(name string) error {
+	return d.createWithTarget(name, "")
+}
+
+func (d *Devices) createWithTarget(name, target string) error {
+	return d.createFromImage(name, target, true)
+}
+
+func (d *Devices) createFromImage(name, target string, inherit bool) error {
+	if target == "" {
+		target = androidTarget
+	}
+	if target != androidTarget && !(d.mac && (isWebViewProfile(target) || d.installedPlayTarget(target) || (isAOSPTarget(target) && d.installedImage(target)))) {
+		return errors.New("请先在 Android Studio 的 SDK Manager 安装对应 API 的 Google Play 系统镜像。")
+	}
 	name = strings.TrimSpace(name)
 	if !padValidName(name) {
 		return errors.New("请输入 1 至 40 个字符的单行设备名。")
@@ -292,7 +308,7 @@ func (d *Devices) Create(name string) error {
 		for n := 2; n <= 9999; n++ {
 			id := "AndroidPad_" + strconv.Itoa(n)
 			if padAbsent(d.entry(id)) && padAbsent(d.dir(id)) {
-				return d.publish(id, name)
+				return d.publishTarget(id, name, target, inherit)
 			}
 		}
 		return errors.New("没有可用的设备编号。")
@@ -300,14 +316,18 @@ func (d *Devices) Create(name string) error {
 }
 
 func (d *Devices) publish(id, name string) error {
-	if err := d.checkImage(); err != nil {
+	return d.publishTarget(id, name, androidTarget, true)
+}
+
+func (d *Devices) publishTarget(id, name, target string, inherit bool) error {
+	if err := d.checkTarget(target); err != nil {
 		return err
 	}
 	if !padAbsent(d.entry(id)) {
 		return errors.New("设备登记已存在，请刷新后重试。")
 	}
 	dir := d.defaultDir(id)
-	cfg, err := d.settings(id, name)
+	cfg, err := d.imageSettings(id, name, target, inherit)
 	if err != nil {
 		return err
 	}
@@ -322,7 +342,8 @@ func (d *Devices) publish(id, name string) error {
 	if d.mac {
 		reg += "path.rel=avd/" + filepath.Base(dir) + "\n"
 	}
-	reg += "target=" + androidTarget + "\n"
+	api, _, _, _ := d.targetImage(target)
+	reg += "target=" + api + "\n"
 	// Publish the registration last and never overwrite an existing file.
 	// Roll back only our own newly created files in the original directory.
 	var written []string
@@ -543,6 +564,19 @@ func (d *Devices) inspect(records []padRecord) []Device {
 	routes := d.routes(wanted)
 	for _, r := range records {
 		item := Device{ID: r.ID, Name: r.Name, State: "off", RemoveBlocked: !routes.available || routes.uncertain}
+		if d.mac {
+			cfg := padIni(filepath.Join(d.dir(r.ID), "config.ini"))
+			if validAndroidTarget(cfg["target"]) {
+				item.ImageAPI = strings.TrimPrefix(cfg["target"], "android-")
+			}
+			switch cfg["tag.id"] {
+			case "default":
+				item.ImageType = "aosp"
+			case playTag:
+				item.ImageType = "play"
+			}
+		}
+
 		run := d.run(r.ID)
 		matched := routes.byID[r.ID]
 		unavailable := len(matched) == 0
@@ -647,7 +681,34 @@ func (d *Devices) StartAll() error {
 }
 
 func (d *Devices) start(id string, cold bool) error {
-	if err := d.checkImage(); err != nil {
+	target := androidTarget
+	if d.mac && id != d.primary() {
+		if _, err := d.record(id); err != nil {
+			return err
+		}
+		reg := padIni(d.entry(id))
+		cfg := padIni(filepath.Join(d.dir(id), "config.ini"))
+		if cfg["target"] != "" && (cfg["target"] != androidTarget || cfg["tag.id"] == "default") {
+			target = cfg["target"]
+			if cfg["tag.id"] == "default" {
+				target = aospTargetPrefix + target
+				_, _, _, custom := d.targetImage(webView89Profile)
+				if cfg["image.sysdir.1"] == custom {
+					target = webView89Profile
+				} else {
+					parts := strings.Split(strings.Trim(cfg["image.sysdir.1"], "/"), "/")
+					if len(parts) == 4 && derivedWebViewTag.MatchString(parts[2]) {
+						target += "@" + parts[2]
+					}
+				}
+			}
+			api, _, _, image := d.targetImage(target)
+			if !validAndroidTarget(api) || reg["target"] != api || cfg["image.sysdir.1"] != image {
+				return errors.New("虚拟机的系统版本与镜像路径不匹配。")
+			}
+		}
+	}
+	if err := d.checkTarget(target); err != nil {
 		return err
 	}
 	if d.busy(id) || padAlive(d.run(id).PID) {
@@ -659,6 +720,7 @@ func (d *Devices) start(id string, cold bool) error {
 	}
 	defer log.Close()
 	args := []string{"-avd", id, "-cores", "4"}
+	args = append(args, d.emulatorCompatibilityArgs()...)
 	if cold || staleSnapshot(d.dir(id)) {
 		args = append(args, "-no-snapshot-load")
 	}

@@ -119,22 +119,38 @@ final class Fleet: ObservableObject {
         a.addButton(withTitle:button).hasDestructiveAction=true
         return a.runModal() == .alertSecondButtonReturn
     }
-    func edit(_ existing:Model?=nil) {
-        guard !devices.contains(where:{$0.choice != nil}) else{return}
-        var n=2
-        while devices.contains(where:{$0.label=="安卓 "+String(n) || $0.id=="AndroidPad_"+String(n)}) {n+=1}
+    static func deviceDialog(creating:Bool, name:String, targets:[String]) -> (NSAlert,NSTextField,DeviceOptions?) {
         let dialog=NSAlert()
-        let creating=existing==nil
         dialog.messageText=creating ? "新建虚拟机" : "重命名虚拟机"
-        dialog.informativeText=creating ? "使用 Google Play 系统镜像和独立数据盘。新设备需要单独登录账号。" : "仅修改启动台中的名称。设备和登录数据将保留。"
-        let input=NSTextField(frame:NSRect(x:0,y:0,width:292,height:25))
-        input.stringValue=existing?.label ?? "安卓 "+String(n)
+        dialog.informativeText=creating ? "新设备使用独立数据盘，创建前会后台验证所选配置。" : "仅修改启动台中的名称。"
+        let input=NSTextField(frame:NSRect(x:0,y:0,width:236,height:24))
+        input.stringValue=name
         input.placeholderString="设备名称"
         input.setAccessibilityLabel("设备名称")
-        dialog.accessoryView=input
+        let options=creating ? DeviceOptions(input:input,targets:targets) : nil
+        dialog.accessoryView=(options as NSView?) ?? input
         dialog.addButton(withTitle:creating ? "创建" : "保存")
         dialog.addButton(withTitle:"取消").keyEquivalent="\u{1b}"
         dialog.window.initialFirstResponder=input
+        return (dialog,input,options)
+    }
+
+    func edit(_ existing:Model?=nil) {
+        guard !devices.contains(where:{$0.choice != nil}) else{return}
+        if let existing {
+            presentDeviceDialog(existing,targets:[])
+        } else {
+            submit(.init("fresh-versions"),for:current,title:"正在查询官方系统镜像") { [weak self] state in
+                self?.presentDeviceDialog(nil,targets:state.androidTargets ?? [])
+            }
+        }
+    }
+
+    private func presentDeviceDialog(_ existing:Model?,targets:[String]) {
+        var n=2
+        while devices.contains(where:{$0.label=="安卓 "+String(n) || $0.id=="AndroidPad_"+String(n)}) {n+=1}
+        let creating=existing==nil
+        let (dialog,input,options)=Self.deviceDialog(creating:creating,name:existing?.label ?? "安卓 "+String(n),targets:targets)
         while dialog.runModal() == .alertFirstButtonReturn {
             let name=input.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
             if name.isEmpty || name.count>22 || name.rangeOfCharacter(from:.controlCharacters) != nil ||
@@ -145,16 +161,45 @@ final class Fleet: ObservableObject {
             }
             let oldIDs=Set(devices.map(\.id))
             let target=existing ?? current
-            submit(.init(creating ? "create":"rename",id:existing?.id ?? "",name:name),
-                   for:target,title:creating ? "正在创建":"正在重命名") { [weak self] _ in
+            let after: (Snapshot) -> Void = { [weak self] _ in
                 guard let self, let model=existing ?? self.devices.first(where:{!oldIDs.contains($0.id) && $0.report.name==name}) else {return}
                 model.label=name
                 self.prefs.set(name,forKey:"alias."+model.id)
                 self.selected=model.id
             }
+            if let spec=options?.selection {
+                submit(.init("plan-create",fresh:spec),for:target,title:"正在获取安装清单") { [weak self] state in
+                    guard let self else {return}
+                    let packages=state.packages ?? []
+                    guard packages.isEmpty || self.confirmFreshPackages(packages) else {return}
+                    self.submit(.init("create",name:name,accepted:!packages.isEmpty,fresh:spec),
+                                for:target,title:"正在安装并后台验证",completion:after)
+                }
+            } else {
+                submit(.init("rename",id:existing?.id ?? "",name:name),for:target,title:"正在重命名",completion:after)
+            }
             return
         }
     }
+
+    private func confirmFreshPackages(_ packages:[SDKPackage])->Bool {
+        let alert=NSAlert()
+        alert.messageText="下载安装系统镜像"
+        alert.informativeText="确认 Google SDK 许可后，将在后台安装并验证。"
+        let terms=NSTextView()
+        terms.isEditable=false
+        terms.string=packages.map{$0.title+" · "+$0.licenseID+"\n\n"+$0.licenseText}.joined(separator:"\n\n")
+        let scroll=NSScrollView(frame:NSRect(x:0,y:0,width:300,height:165))
+        scroll.hasVerticalScroller=true
+        terms.frame=NSRect(origin:.zero,size:scroll.contentSize)
+        terms.autoresizingMask=[.width]
+        scroll.documentView=terms
+        alert.accessoryView=scroll
+        alert.addButton(withTitle:"同意并安装")
+        alert.addButton(withTitle:"取消").keyEquivalent="\u{1b}"
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
     func canRemove(_ model: Model) -> Bool {
         model !== devices.first && model.report.state == .off && model.report.removeBlocked != true &&
         !waiting && model.pending==nil
@@ -199,4 +244,67 @@ final class Fleet: ObservableObject {
         windows.forEach{$0.cancelQueue()}
         submit(.init("stopAll",targets:targets),for:current,title:"正在关机")
     }
+}
+
+
+/// The requested components are independent. The background boot confirms
+/// the selected image actually provides the requested WebView.
+final class DeviceOptions: NSView {
+    private let android=NSPopUpButton()
+    private let services=NSPopUpButton()
+    private let webView=NSPopUpButton()
+
+    var selection:Core.Fresh? {
+        guard let api=android.selectedItem?.representedObject as? String,
+              let play=services.selectedItem?.representedObject as? Bool,
+              let web=webView.selectedItem?.representedObject as? String else {return nil}
+        return .init(android:api,play:play,webView:web)
+    }
+
+    init(input:NSTextField,targets:[String]) {
+        let width:CGFloat=236
+        let row:CGFloat=54
+        super.init(frame:NSRect(x:0,y:0,width:width,height:3*row+38))
+        input.frame=NSRect(x:0,y:3*row+6,width:width,height:24)
+        addSubview(input)
+        for (index, pair) in [("Android 版本",android),("Google Play",services),("WebView",webView)].enumerated() {
+            let y=CGFloat(2-index)*row
+            let label=NSTextField(labelWithString:pair.0)
+            label.frame=NSRect(x:0,y:y+28,width:width,height:17)
+            pair.1.frame=NSRect(x:0,y:y,width:width,height:24)
+            pair.1.setAccessibilityLabel(pair.0)
+            addSubview(label)
+            addSubview(pair.1)
+        }
+        let names=["21":"5","22":"5.1","23":"6","24":"7","25":"7.1","26":"8","27":"8.1","28":"9",
+                   "29":"10","30":"11","31":"12","32":"12L","33":"13","34":"14","35":"15","36":"16"]
+        let fallback=["android-36.1","android-36","android-35","android-34","android-33",
+                      "android-32","android-31","android-30","android-29"]
+        let choices=targets.count>1 ? targets : fallback
+        for target in choices where target.hasPrefix("android-") {
+            let api=String(target.dropFirst("android-".count))
+            let major=api.split(separator:".").first.map(String.init) ?? api
+            android.addItem(withTitle:names[major].map{"Android \($0)（API \(api)）"} ?? "Android API "+api)
+            android.lastItem?.representedObject=target
+        }
+        if let current=android.itemArray.first(where:{$0.representedObject as? String == "android-36.1"}) {
+            android.select(current)
+        }
+        for play in [true,false] {
+            services.addItem(withTitle:play ? "包含 Google Play" : "无 Google Play")
+            services.lastItem?.representedObject=play
+        }
+        for version in ["","83","89","99","100"] {
+            let title: String
+            switch version {
+            case "": title="系统默认"
+            case "83": title="83（AOSP）"
+            default: title=version+"（Bromite）"
+            }
+            webView.addItem(withTitle:title)
+            webView.lastItem?.representedObject=version
+        }
+    }
+
+    required init?(coder:NSCoder) {return nil}
 }

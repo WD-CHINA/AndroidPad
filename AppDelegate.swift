@@ -127,7 +127,7 @@ final class Delegate:NSObject, NSApplicationDelegate,NSMenuDelegate, NSWindowDel
         case "--panel": panel()
         case "--play": play()
         case "--chat": chat()
-        default: if state.createDevice || !state.detail.isEmpty {panel()} else {reopen()}
+        default: panel()
         }
     }
     func applicationDockMenu(_ sender:NSApplication)->NSMenu? {
@@ -145,7 +145,10 @@ final class Delegate:NSObject, NSApplicationDelegate,NSMenuDelegate, NSWindowDel
         }
         menu.addItem(.separator())
         for (name,selector) in [("显示启动台",#selector(panel)),("全部启动",#selector(startAll)),("Google Play",#selector(play)),("ChatGPT",#selector(chat))] {
-            if name=="Google Play" {menu.addItem(.separator())}
+            if name=="Google Play" {
+                menu.addItem(.separator())
+                if !fleet.primary.report.hasPlay {continue}
+            }
             let item=menu.addItem(withTitle:name,action:selector,keyEquivalent:"");item.target=self
         }
         return menu
@@ -174,7 +177,12 @@ final class Delegate:NSObject, NSApplicationDelegate,NSMenuDelegate, NSWindowDel
             model.openFromDock()
         }
     }
-    @objc func panel(){if setup != nil {showSetup();return};show();fleet.refresh()}
+    @objc func panel() {
+        if setup != nil {showSetup();return}
+        guard let fleet else {return}
+        show()
+        fleet.refresh()
+    }
     @objc func addDevice(){guard !hasDialog else{return};panel();fleet.edit()}
     @objc func startAll(){guard !hasDialog else{return};show();fleet.startAll()}
     @objc func arrange(){guard !hasDialog else{return};show();fleet.arrange()}
@@ -206,7 +214,7 @@ final class Delegate:NSObject, NSApplicationDelegate,NSMenuDelegate, NSWindowDel
         window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)
     }
     func applicationShouldHandleReopen(_ sender:NSApplication, hasVisibleWindows flag:Bool)->Bool {
-        reopen();return false
+        panel();return false
     }
     func applicationDidBecomeActive(_ n:Notification){if window?.isVisible == true {fleet.refresh()}}
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {false}

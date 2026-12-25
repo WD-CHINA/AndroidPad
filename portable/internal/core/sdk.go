@@ -32,6 +32,7 @@ type Package struct {
 type sdkPlatform struct {
 	os, arch, abi, toolsOS, emulatorOS string
 	components                         []sdkComponent
+	imageAPI, imageBase                string
 }
 
 type sdkComponent struct {
@@ -99,6 +100,10 @@ func (c sdkComponent) missing(sdk string) (bool, error) {
 }
 
 func sdkMissing(sdk string) (sdkPlatform, []sdkComponent, error) {
+	return sdkMissingTarget(sdk, "", "")
+}
+
+func sdkMissingTarget(sdk, target, tag string) (sdkPlatform, []sdkComponent, error) {
 	platform, err := sdkTarget(runtime.GOOS, runtime.GOARCH)
 	if err != nil {
 		return platform, nil, err
@@ -108,6 +113,13 @@ func sdkMissing(sdk string) (sdkPlatform, []sdkComponent, error) {
 	}
 	if err := sdkCheckPath(sdk); err != nil {
 		return platform, nil, err
+	}
+	if target != "" {
+		var e error
+		platform, e = platform.withImage(target, tag)
+		if e != nil {
+			return platform, nil, e
+		}
 	}
 	var result []sdkComponent
 	for _, c := range platform.components {
@@ -129,10 +141,14 @@ func SDKReady(sdk string) (bool, error) {
 }
 
 func PlanSDK(ctx context.Context, sdk string) ([]Package, error) {
+	return planSDKTarget(ctx, sdk, "", "")
+}
+
+func planSDKTarget(ctx context.Context, sdk, target, tag string) ([]Package, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	platform, missing, err := sdkMissing(sdk)
+	platform, missing, err := sdkMissingTarget(sdk, target, tag)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +157,7 @@ func PlanSDK(ctx context.Context, sdk string) ([]Package, error) {
 	for _, c := range missing {
 		address := sdkRepo + "repository2-3.xml"
 		if c.key == "image" {
-			address = sdkImages + "sys-img2-3.xml"
+			address = platform.packageBase("image") + "sys-img2-3.xml"
 		}
 		index := indexes[address]
 		if index == nil {
@@ -172,10 +188,14 @@ func PlanSDK(ctx context.Context, sdk string) ([]Package, error) {
 // InstallSDK only accepts entries kept from PlanSDK after license confirmation.
 // Each component is staged and published separately so retries keep completed work.
 func InstallSDK(ctx context.Context, sdk, cache string, pkgs []Package, progress func(string, int64, int64)) error {
+	return installSDKTarget(ctx, sdk, cache, "", "", pkgs, progress)
+}
+
+func installSDKTarget(ctx context.Context, sdk, cache, target, tag string, pkgs []Package, progress func(string, int64, int64)) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	p, missing, err := sdkMissing(sdk)
+	p, missing, err := sdkMissingTarget(sdk, target, tag)
 	if err != nil {
 		return err
 	}
